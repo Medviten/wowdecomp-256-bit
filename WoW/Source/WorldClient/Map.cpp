@@ -4077,6 +4077,7 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
         }
 
         uint32_t exterior = 0;
+        uint32_t hitGroup = 0xFFFF;  // Custom: the group this def's closest hit belongs to (see below)
 
         for (CMapBaseObjLink* link = mapObjDef->m_mapObjDefGroupLinkList.Head(); link; link = mapObjDef->m_mapObjDefGroupLinkList.Next(link)) {
             CMapObjDefGroup* defGroup = static_cast<CMapObjDefGroup*>(link->m_owner);
@@ -4099,6 +4100,7 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
 
             if (group->GetTris(seg, &dists[slot], 0, 0, &triData, mapObjDef)) {
                 exterior = (group->m_flags >> 3) & 1;
+                hitGroup = defGroup->m_groupNum;
                 outDefs[slot] = mapObjDef;
                 outGroups[2 * slot] = defGroup->m_groupNum;
                 outGroups[2 * slot + 1] = 0xFFFF;
@@ -4113,6 +4115,7 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
 
         if (mapObj->VectorIntersectPortal(seg, &portalT, portalGroups, 0) && portalT - dists[slot] < 0.000099999997f) {
             exterior = (mapObj->GetGroupInfo(portalGroups[0])->m_flags >> 3) & 1;
+            hitGroup = portalGroups[0];
             dists[slot] = portalT;
             outDefs[slot] = mapObjDef;
             outGroups[2 * slot] = portalGroups[0];
@@ -4122,6 +4125,14 @@ bool CMap::LocateViewerMapObjs(C3Vector& start, C3Vector& end, float dist, CMapO
             } else {
                 outGroups[2 * slot + 1] = portalGroups[1];
             }
+        }
+
+        // Custom: the ray runs 1760 yards down from the camera, so a flying camera far above an interior group (e.g.
+        // the Razorfen Kraul/Downs tunnels, whose canopy groups the ray skips) hit its roof and was placed inside it:
+        // only portal views and always-draw groups rendered, on the interior fog colour. A camera outside the hit
+        // interior group's bounding box is outside that group, so it counts as exterior.
+        if (!exterior && hitGroup != 0xFFFF && !mapObj->TestGroupBounds(localStart, hitGroup)) {
+            exterior = 1;
         }
 
         if (exterior) {
