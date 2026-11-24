@@ -1837,6 +1837,19 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
                 continue;
             }
 
+            // Custom: retail draws nothing where a creature skin slot (texture types 11-13) has no texture in the
+            // display; this client drew the shared solid-white placeholder instead, e.g. Exile's Reach's Darkmaul
+            // Channelers, whose display fills two of OgreDraenor's three slots, showed white-pink shoulder spikes. A slot
+            // with no default file that still holds the shared texture was never replaced, so its batch is skipped.
+            if (batch->m_textureCount) {
+                uint32_t combo = data->m_textureCombos[batch->m_textureComboIndex];
+
+                if (combo < data->m_textures.m_count && data->m_textures[combo].m_type >= 11 && data->m_textures[combo].m_type <= 13 &&
+                    data->m_textures[combo].m_filename.m_count <= 1 && model->m_textures[combo] == model->m_shared->m_textures[combo]) {
+                    continue;
+                }
+            }
+
             // Custom: skip a batch whose material is outside the model's material table (malformed custom models)
             if (batch->m_materialIndex >= data->m_materials.m_count) {
                 continue;
