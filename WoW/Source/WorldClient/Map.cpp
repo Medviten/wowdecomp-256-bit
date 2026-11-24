@@ -2792,7 +2792,16 @@ CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3V
     mapObjDef->m_mat.RotateAroundZ(rotZ + 3.1415927f);
     mapObjDef->m_mat.RotateAroundY(rotY);
     mapObjDef->m_mat.RotateAroundX(rotX);
-    mapObjDef->m_invMat = mapObjDef->m_mat.AffineInverse();
+
+    // Custom: Legion+ ADTs (converted retail maps) scale a WMO by m_scale / 1024 when flag 0x4 is set; stock ADTs keep
+    // padding (0) there. Unscaled, the client drew such WMOs at full size while their MODF extents, which cull them,
+    // are the scaled ones: players stood inside oversized walls that vanished as the camera turned.
+    float scale = 1.0f;
+    if ((mapObjectDef->m_flags & 0x4) && mapObjectDef->m_scale && mapObjectDef->m_scale != 1024) {
+        scale = mapObjectDef->m_scale / 1024.0f;
+        mapObjDef->m_mat.Scale(scale);
+    }
+    mapObjDef->m_invMat = mapObjDef->m_mat.AffineInverse(scale);
 
     mapObjDef->m_bbox.b.x = -mapObjectDef->m_extents.t.z;
     mapObjDef->m_bbox.b.y = -mapObjectDef->m_extents.t.x;
@@ -2974,7 +2983,14 @@ void CMap::LoadWdt() {
             mapObjDef->m_mat.RotateAroundZ(rotZ + 3.1415927f);
             mapObjDef->m_mat.RotateAroundY(rotY);
             mapObjDef->m_mat.RotateAroundX(rotX);
-            mapObjDef->m_invMat = mapObjDef->m_mat.AffineInverse();
+
+            // Custom: a Legion+ WDT's WMO scale, as in CreateMapObjDef
+            float scale = 1.0f;
+            if ((def.m_flags & 0x4) && def.m_scale && def.m_scale != 1024) {
+                scale = def.m_scale / 1024.0f;
+                mapObjDef->m_mat.Scale(scale);
+            }
+            mapObjDef->m_invMat = mapObjDef->m_mat.AffineInverse(scale);
 
             mapObjDef->m_bbox.b.x = -def.m_extents.t.z;
             mapObjDef->m_bbox.b.y = -def.m_extents.t.x;
