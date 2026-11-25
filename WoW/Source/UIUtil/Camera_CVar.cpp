@@ -578,8 +578,9 @@ void CameraRegisterCVars() {
     s_cvCameraSubmergeFinalPitch = CVar::Register("cameraSubmergeFinalPitch", nullptr, 0x10, "5.0", ValidateCameraPitch, CATEGORY_DEFAULT, false, nullptr, false);
     s_cvCameraDistanceMax = CVar::Register("cameraDistanceMax", nullptr, 0x10, "15.0", ValidateCameraDistance, CATEGORY_DEFAULT, false, nullptr, false);
     s_cvCameraDistanceMaxFactor = CVar::Register("cameraDistanceMaxFactor", nullptr, 0x10, "1.0", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
-    // Custom: zoom options; the defaults keep stock behavior
-    s_cvCameraZoomLimit = CVar::Register("cameraZoomLimit", "Most the camera can zoom out, in yards (stock 50)", 0x10, "50", ValidateCameraZoomLimit, CATEGORY_DEFAULT, false, nullptr, false);
+    // Custom: zoom options. cameraZoomLimit defaults to 450 (stock 50), wxl-maxzoom's factor 30 x the base 15, which is
+    // where the camera panel's Max Camera Distance slider now ends (GetCVarMax); the others keep stock behavior
+    s_cvCameraZoomLimit = CVar::Register("cameraZoomLimit", "Most the camera can zoom out, in yards (stock 50)", 0x10, "450", ValidateCameraZoomLimit, CATEGORY_DEFAULT, false, nullptr, false);
     s_cvCameraCharacterFade = CVar::Register("cameraCharacterFade", "Fade characters as the camera closes in (0 = stay opaque)", 0x10, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     s_cvCameraZoomAcceleration = CVar::Register("cameraZoomAcceleration", "Fraction of the current distance each zoom step moves at least (0 = stock)", 0x10, "0", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     s_cvCameraPitchSmoothMin = CVar::Register("cameraPitchSmoothMin", nullptr, 0x10, "0.0", ValidateCameraPitch, CATEGORY_DEFAULT, false, nullptr, false);
