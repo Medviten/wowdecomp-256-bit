@@ -100,8 +100,8 @@ CVar* CWorldParam::cvar_grassWindSpeed;
 CVar* CWorldParam::cvar_grassWindDirection;
 CVar* CWorldParam::cvar_grassParting;
 
-// Custom: bakedShadowMaps lists map ids (separated by anything but digits, default "860", the Wandering Isle) that draw
-// only the terrain shadows baked into their tiles (WHE's adt_bake_shadows.py). The real-time exterior shadows
+// Custom: bakedShadowMaps lists map ids (separated by anything but digits, default "860 1", the Wandering Isle and
+// Kalimdor) that draw only the terrain shadows baked into their tiles (WHE's adt_bake_shadows.py). The real-time exterior shadows
 // (extShadowQuality) use the time-of-day sun and cover a square around the camera, so on such maps they double up
 // with the fixed-sun baked ones and their square's edge follows the camera.
 CVar* CWorldParam::cvar_bakedShadowMaps;
@@ -705,7 +705,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_grassWindDirection = CVar::Register("grassWindDirection", "Grass wind heading in degrees", 1, "45", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_grassParting = CVar::Register("grassParting", "Grass bends away from your character (needs grassWind)", 1, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_disableFog = CVar::Register("disableFog", "Push distance fog past the horizon (not underwater)", 1, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
-    CWorldParam::cvar_bakedShadowMaps = CVar::Register("bakedShadowMaps", "Map ids drawn without real-time exterior shadows (baked terrain shadows only)", 1, "860", CWorldParam::BakedShadowMapsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_bakedShadowMaps = CVar::Register("bakedShadowMaps", "Map ids drawn without real-time exterior shadows (baked terrain shadows only)", 1, "860 1", CWorldParam::BakedShadowMapsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::BakedShadowMapsCallback(CWorldParam::cvar_bakedShadowMaps, nullptr, CWorldParam::cvar_bakedShadowMaps->m_stringValue.m_str, nullptr);
     CWorldParam::cvar_lod = CVar::Register("lod", "Video option: Toggle Lod", 1, "0", CWorldParam::LodCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_mapShadows = CVar::Register("mapShadows", "Video option: Toggle map shadows", 1, "1", CWorldParam::MapShadowsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
