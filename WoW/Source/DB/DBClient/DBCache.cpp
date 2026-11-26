@@ -1,5 +1,6 @@
 #include "DBCache.h"
 #include <cstring>
+#include "Engine/Source/ConsoleBase/ConsoleVar.h"
 #include "Engine/Source/Os/OsFile.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Source/Client.h"
@@ -103,4 +104,10 @@ void GetCacheDirectory(char* path) {
         SStrCopy(path, "WDB", 260);
         OsCreateDirectory(path, 1);
     }
+}
+
+// Custom: see the clearCacheOnExit CVar in Client.cpp
+bool DBCacheClearOnExit() {
+    CVar* var = CVar::Lookup("clearCacheOnExit");
+    return var && var->m_intValue != 0;
 }

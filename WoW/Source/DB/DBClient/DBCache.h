@@ -120,6 +120,8 @@ bool DBCacheIsNullKey(uint64_t key);
 bool DBCacheIsNullKey(const CWardenKey& key);
 uint32_t DBCacheHashKey(const CWardenKey& key);
 void GetCacheDirectory(char* path);
+// Custom: true when CVar clearCacheOnExit is set
+bool DBCacheClearOnExit();
 
 // INLINED
 inline uint32_t DBCacheHashKey(int32_t key) {
@@ -442,6 +444,12 @@ void DBCache<T, TKey, THashKey>::Save() {
 
     char path[260];
     SStrPrintf(path, sizeof(path), "%s/%s", cacheDirectory, this->m_fileName);
+
+    // Custom: clearCacheOnExit deletes the file instead, so the next session starts with an empty cache
+    if (DBCacheClearOnExit()) {
+        OsDeleteFile(path);
+        return;
+    }
 
     HOSFILE file = OsCreateFile(path, OS_GENERIC_WRITE, 1, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
 
