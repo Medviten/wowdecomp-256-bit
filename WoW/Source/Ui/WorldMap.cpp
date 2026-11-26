@@ -473,7 +473,9 @@ bool CGWorldMap::GetWorldPosition(const C3Vector& position, int32_t mapID, float
     WorldMapContinentRec* continentRec = CGWorldMap::GetContinentRec(newMapID);
 
     if (continentRec && CGWorldMap::m_currentContinent == -1) {
-        if (outland && newMapID == 530) {
+        // Custom: every continent the World map doesn't draw (world map id 0, as Outland's row) is off it, not just
+        // map 530: F-149 gives Draenor such a row, reached from the Cosmic map
+        if (outland && (newMapID == 530 || !continentRec->m_worldMapID)) {
             *outland = true;
         }
 
