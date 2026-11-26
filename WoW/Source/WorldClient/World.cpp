@@ -2542,6 +2542,14 @@ void CWorldScene::CullLiquid(CSortEntry* entry) {
             CAaBox box;
             liquid->GetAaBox(box);
 
+            // Custom: liquid types with flag 0x8000 in LiquidType.dbc (unused by stock) are swimmable but not drawn, for
+            // seas whose surface a model draws (the Maelstrom's whirlpool on Kalimdor)
+            const LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(liquid->m_type);
+            if (typeRec && (typeRec->m_flags & 0x8000)) {
+                liquid = next;
+                continue;
+            }
+
             if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(box) && !CWorldOcclusion::QueryBuffer(&box, 0) && !CWorldOcclusion::QueryVolumes(liquid->GetSphere())) {
                 liquid->RenderPrep();
 
