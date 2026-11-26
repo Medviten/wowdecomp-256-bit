@@ -73,7 +73,12 @@ Key pieces:
   Running Wild handling lives mainly in `Unit_C.cpp`, `CharacterCreation*.cpp`, `BarberShop*.cpp`,
   `DressUpModelFrame.cpp`. CVar `shapeshiftSkinColorRaces` picks races whose shapeshift models follow skin color.
 - **Auto-login** — `-login -password -realmlist -realmname` command-line switches (`CMD_LOGIN`..`CMD_REALM_NAME` in
-  `Client.h`, handled by `CommandLineAutoLogin` in `CGlueMgr.cpp`).
+  `Client.h`, handled by `CommandLineAutoLogin` in `CGlueMgr.cpp`). Without them it logs in with the login screen's
+  saved account name and password (`SavedPassword.cpp`: DPAPI-encrypted in `WTF\SavedPassword.wtf`; checkbox in
+  WHE-common's `SavePassword_AccountLogin.lua`).
+- **Realm switching** — WDB caches live per realm in `Cache\WDB\<locale>\<realm>` (`DBCache_UseRealm`, called from
+  `CGlueMgr::EnterWorld`); CVar `clearCacheOnExit` deletes them on exit. Choosing a realm whose realm-tagged patches
+  differ (`PatchFilesNeedRestart`) saves the realm and restarts the client (`ClientRestart.cpp`).
 - **Names** — spaces allowed (`ValidateName.cpp`), name cache is case-sensitive (`DBCacheInstances.cpp`).
 - **Graphics CVars** — `farClipLimit`, `disableFog`, `grassWind*`, `grassParting` (`WorldParam_CVar.cpp`,
   `DetailDoodad.cpp`); camera `cameraZoomLimit`/acceleration/character fade (`Camera_CVar.cpp`); Stormwind

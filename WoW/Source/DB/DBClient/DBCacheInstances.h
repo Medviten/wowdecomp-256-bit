@@ -64,6 +64,8 @@ void DBCache_Destroy();
 void DBCache_Idle();
 void DBCache_Initialize();
 void DBCache_RegisterHandlers();
+// Custom: switches to the realm's own cache files (see DBCache_UseRealm)
+void DBCache_UseRealm(const char* realm);
 void SetClientCacheVersion(uint32_t version);
 
 #endif

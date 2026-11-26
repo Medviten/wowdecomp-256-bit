@@ -385,6 +385,19 @@ static int32_t ReceiveDance(void* param, NETMESSAGE msgId, uint32_t time, CDataS
 // VERIFY: b8ba4c49 auto
 // OFFSET: 0x00635520
 void DBCache_Initialize() {
+    // Custom: load the last realm's caches (see DBCache_UseRealm)
+    DBCacheSetRealm(ClientServices::GetSelectedRealmName());
+    LoadDBCaches();
+}
+
+// Custom: on entering another realm, save the caches in use to their realm's folder and load the new realm's
+void DBCache_UseRealm(const char* realm) {
+    if (DBCacheIsRealm(realm)) {
+        return;
+    }
+
+    DBCache_Destroy();
+    DBCacheSetRealm(realm);
     LoadDBCaches();
 }
 

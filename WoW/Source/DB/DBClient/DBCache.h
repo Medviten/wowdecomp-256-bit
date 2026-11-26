@@ -122,6 +122,9 @@ uint32_t DBCacheHashKey(const CWardenKey& key);
 void GetCacheDirectory(char* path);
 // Custom: true when CVar clearCacheOnExit is set
 bool DBCacheClearOnExit();
+// Custom: per-realm cache folders (see GetCacheDirectory)
+bool DBCacheIsRealm(const char* realm);
+void DBCacheSetRealm(const char* realm);
 
 // INLINED
 inline uint32_t DBCacheHashKey(int32_t key) {

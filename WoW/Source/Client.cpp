@@ -1906,6 +1906,9 @@ int32_t CommonMain() {
         StartupReportSendTelemetry(false, false);
     }
 
+    // Custom: after Config.wtf is saved and the archives are closed (see CGlueMgr::ChangeRealm)
+    ClientRestartIfRequested();
+
     return 0;
 }
 

@@ -25,4 +25,7 @@ class PatchFiles {
     ~PatchFiles();
 };
 
+// Custom: whether the realm loads other realm-tagged patch archives than the ones open, so entering it needs a restart
+bool PatchFilesNeedRestart(const char* realm);
+
 #endif

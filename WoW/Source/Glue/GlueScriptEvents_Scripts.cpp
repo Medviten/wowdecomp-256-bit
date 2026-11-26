@@ -1,6 +1,7 @@
 #include "GlueMgr.h"
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include "Engine/Source/Base/Coordinate.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/BlizzardCore/Source/Packages/Streaming/Streaming.h"
@@ -71,6 +72,26 @@ static int32_t Script_SetSavedAccountName(lua_State* L) {
 
     g_accountNameVar->Set(lua_tolstring(L, 1, nullptr), true, false, false, true);
     return 0;
+}
+
+// Custom: SetSavedPassword("password") saves it encrypted (see ClientSetSavedPassword); "" forgets it
+static int32_t Script_SetSavedPassword(lua_State* L) {
+    if (!lua_isstring(L, 1)) {
+        luaL_error(L, "Usage: SetSavedPassword(\"password\")");
+        return 0;
+    }
+
+    ClientSetSavedPassword(lua_tolstring(L, 1, nullptr));
+    return 0;
+}
+
+// Custom: the saved password, or ""
+static int32_t Script_GetSavedPassword(lua_State* L) {
+    char password[260];
+    ClientGetSavedPassword(password, sizeof(password));
+    lua_pushstring(L, password);
+    memset(password, 0, sizeof(password));
+    return 1;
 }
 
 // VERIFY: e4dc65d8 auto
@@ -1603,6 +1624,9 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "GetLocale", &Script_GetLocale },
     { "GetSavedAccountName", &Script_GetSavedAccountName },
     { "SetSavedAccountName", &Script_SetSavedAccountName },
+    // Custom: the login screen's saved password
+    { "GetSavedPassword", &Script_GetSavedPassword },
+    { "SetSavedPassword", &Script_SetSavedPassword },
     { "GetUsesToken", &Script_GetUsesToken },
     { "SetUsesToken", &Script_SetUsesToken },
     { "GetSavedAccountList", &Script_GetSavedAccountList },

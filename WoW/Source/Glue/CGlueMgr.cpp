@@ -70,6 +70,8 @@
 #include "WoW/Source/WowSvcs/WowSvcsClient/AccountData.h"
 #include "WoW/Source/WowSvcs/WowSvcsClient/ChecksumExecutables.h"
 #include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "WoW/Source/DB/DBClient/DBCacheInstances.h"
+#include "WoW/Source/WowServices/PatchFiles.h"
 #include "WoW/Source/WowSvcs/WowSvcsClient/FileDownload.h"
 #include "WoW/Source/WowSvcs/WowSvcsClient/Types.h"
 
@@ -1123,6 +1125,12 @@ static void CommandLineAutoLogin() {
     SStrCopy(login, CmdLineGetString(static_cast<CMDOPT>(CMD_LOGIN)), sizeof(login));
     SStrCopy(password, CmdLineGetString(static_cast<CMDOPT>(CMD_PASSWORD)), sizeof(password));
 
+    // Custom: without -login -password, the account name and password saved on the login screen
+    if (!*login || !*password) {
+        SStrCopy(login, g_accountNameVar->m_stringValue.m_str, sizeof(login));
+        ClientGetSavedPassword(password, sizeof(password));
+    }
+
     if (*login && *password) {
         CGlueMgr::LoginServerLogin(login, password);
     }
@@ -1678,6 +1686,16 @@ void CGlueMgr::ChangeRealm(REALM_INFO* realm) {
         return;
     }
 
+    // Custom: a realm with other realm-tagged patch archives (see PatchFiles.cpp) can't use the ones open, so the
+    // client saves the realm, closes and starts again on it
+    if (PatchFilesNeedRestart(realm->m_realmName)) {
+        ClientServices::SelectRealm(realm->m_realmName);
+        CVar::SaveAll();
+        ClientRestartOnExit();
+        CGlueMgr::QuitGame();
+        return;
+    }
+
     ClientServices::SelectRealm(realm->m_realmName);
 
     if (ClientServices::Connection()->m_connected) {
@@ -2021,6 +2039,9 @@ void CGlueMgr::EnterWorld() {
     if (!ClientServices::GetSelectedRealm()) {
         return;
     }
+
+    // Custom: each realm keeps its own WDB caches
+    DBCache_UseRealm(ClientServices::GetSelectedRealm()->m_realmName);
 
     CharacterSelectionDisplay* display = CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_selectionIndex >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count()) ? nullptr : &CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex];
     CGlueMgr::m_characterInfo = &display->m_characterInfo;

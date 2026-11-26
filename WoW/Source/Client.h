@@ -101,6 +101,14 @@ uint32_t GetM2CvarFlags();
 int32_t InitializeEngineCallback(const void* data, void* param);
 bool InitializeGlobal();
 bool LocaleCallback(CVar* var, const char* oldValue, const char* value, void* arg);
+// Custom: start the client again once it has closed (ClientRestart.cpp)
+void ClientRestartOnExit();
+void ClientRestartIfRequested();
+
+// Custom: the login screen's saved password, encrypted for the Windows user (SavedPassword.cpp); "" when none
+void ClientGetSavedPassword(char* password, uint32_t size);
+void ClientSetSavedPassword(const char* password);
+
 // Custom: race mask format of item queries, who requests and itemcache.wdb (raceMaskBits, see RaceMask.h)
 bool RaceMaskBitsCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 // Custom: Cataclysm-style altered forms (alteredFormRaces); 0 when the race has none

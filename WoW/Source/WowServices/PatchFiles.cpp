@@ -4,6 +4,7 @@
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Source/Client.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
+#include "Engine/Source/Base/CmdLine.h"
 
 // VERIFY: 204ba559 auto
 // OFFSET: 0x00401200
@@ -14,8 +15,9 @@ static int32_t CompareStrings(const void* a, const void* b, void* context) {
 // Custom: patch archives may have names longer than one character, and a tag that limits them to one realm:
 // "patch-<stem>[.<tag>].MPQ" ("patch-<locale>-<stem>[.<tag>].MPQ" in the locale folder, where the locale is simply
 // part of the stem). The stem is letters, digits and hyphens, e.g. patch-WHE-assets.MPQ. A tagged archive loads only
-// while realmName (the last realm, also set by -realmname) equals its tag, so e.g. patch-WHE.war.MPQ and
-// patch-WHE.peace.MPQ can stay side by side. Changing realms needs a restart to swap them.
+// while -realmname, else realmName (the last realm), equals its tag, so e.g. patch-WHE.war.MPQ and
+// patch-WHE.peace.MPQ can stay side by side. Changing to a realm with other tagged archives restarts the client
+// (PatchFilesNeedRestart, CGlueMgr::ChangeRealm).
 struct PatchName {
     const char* m_stem;
     size_t m_stemLength;
@@ -103,15 +105,55 @@ static int32_t ComparePatchPaths(const void* a, const void* b, void* context) {
     return CompareStrings(a, b, context);
 }
 
+// Custom: the realm the tagged archives are picked for: -realmname, else realmName (the last realm)
+static const char* PatchRealmName() {
+    const char* commandLine = CmdLineGetString(static_cast<CMDOPT>(CMD_REALM_NAME));
+
+    if (commandLine && *commandLine) {
+        return commandLine;
+    }
+
+    CVar* realm = CVar::Lookup("realmName");
+    return realm ? realm->m_stringValue.m_str : "";
+}
+
+// Custom: the realm the archives were picked for, and the tags found, for PatchFilesNeedRestart
+static char s_patchRealm[256];
+static char s_patchTags[64][64];
+static uint32_t s_patchTagCount;
+
+static void RecordPatchTag(const PatchName& name) {
+    if (!name.m_tagLength || name.m_tagLength >= sizeof(s_patchTags[0]) || s_patchTagCount >= 64) {
+        return;
+    }
+
+    SStrCopy(s_patchTags[s_patchTagCount], name.m_tag, static_cast<uint32_t>(name.m_tagLength) + 1);
+    s_patchTagCount++;
+}
+
+bool PatchFilesNeedRestart(const char* realm) {
+    if (!realm || !SStrCmpI(realm, s_patchRealm, STORM_MAX_STR)) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < s_patchTagCount; i++) {
+        if (!SStrCmpI(s_patchTags[i], realm, STORM_MAX_STR) || !SStrCmpI(s_patchTags[i], s_patchRealm, STORM_MAX_STR)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static bool PatchTagMatches(const PatchName& name) {
     if (!name.m_tagLength) {
         return true;
     }
 
-    CVar* realm = CVar::Lookup("realmName");
-    const char* realmName = realm ? realm->m_stringValue.m_str : nullptr;
+    RecordPatchTag(name);
+    const char* realmName = PatchRealmName();
 
-    return realmName && SStrLen(realmName) == name.m_tagLength && !SStrCmpI(realmName, name.m_tag, static_cast<uint32_t>(name.m_tagLength));
+    return SStrLen(realmName) == name.m_tagLength && !SStrCmpI(realmName, name.m_tag, static_cast<uint32_t>(name.m_tagLength));
 }
 
 // VERIFY: b136b0d2 manual
@@ -160,6 +202,8 @@ PatchFiles::PatchFiles(const char* locale, bool flag) {
     char installed[256];
 
     this->m_directory = directory;
+    // Custom: see PatchFilesNeedRestart
+    SStrCopy(s_patchRealm, PatchRealmName(), sizeof(s_patchRealm));
     const char* installPath = GetInstallLocationString();
     int32_t wanted = flag;
 

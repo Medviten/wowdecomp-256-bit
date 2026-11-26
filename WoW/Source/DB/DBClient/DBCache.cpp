@@ -94,6 +94,34 @@ uint32_t CWardenKey::Hash() const {
     return (this->m_key[12] << 24 | this->m_key[13] << 16 | this->m_key[14] << 8 | this->m_key[15]) & 0x7FFFFFFF;
 }
 
+// Custom: the realm whose caches are loaded, as a folder name (see DBCacheSetRealm)
+static char s_cacheRealm[64];
+
+// Custom: realm names may hold characters a folder name can't, so anything but letters, digits, '-' and '_' becomes '_'
+static void DBCacheRealmFolder(const char* realm, char* folder, uint32_t size) {
+    uint32_t i = 0;
+
+    for (; realm && realm[i] && i + 1 < size; i++) {
+        char c = realm[i];
+        bool keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        folder[i] = keep ? c : '_';
+    }
+
+    folder[i] = '\0';
+}
+
+// Custom: true when the realm's caches are the ones in use
+bool DBCacheIsRealm(const char* realm) {
+    char folder[sizeof(s_cacheRealm)];
+    DBCacheRealmFolder(realm, folder, sizeof(folder));
+    return !SStrCmp(folder, s_cacheRealm, sizeof(folder));
+}
+
+// Custom: picks the realm folder GetCacheDirectory returns
+void DBCacheSetRealm(const char* realm) {
+    DBCacheRealmFolder(realm, s_cacheRealm, sizeof(s_cacheRealm));
+}
+
 // VERIFY: 8655bf5d auto
 // OFFSET: 0x00667EF0
 void GetCacheDirectory(char* path) {
@@ -102,6 +130,15 @@ void GetCacheDirectory(char* path) {
         OsCreateDirectory(path, 1);
     } else {
         SStrCopy(path, "WDB", 260);
+        OsCreateDirectory(path, 1);
+    }
+
+    // Custom: each realm keeps its caches in a folder of its own, as one realm's records (e.g. a transport's path id)
+    // can be wrong on another
+    if (s_cacheRealm[0]) {
+        char base[260];
+        SStrCopy(base, path, sizeof(base));
+        SStrPrintf(path, 260, "%s/%s", base, s_cacheRealm);
         OsCreateDirectory(path, 1);
     }
 }
