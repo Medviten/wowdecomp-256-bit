@@ -370,6 +370,18 @@ static int32_t Script_SelectCharacter(lua_State* L) {
     return 0;
 }
 
+// Custom: no counterpart in the original client. Swaps two characters in the list for the character select screen's
+// move up/down arrows; the order is saved per realm (see CCharacterSelection::SaveCharacterOrder)
+static int32_t Script_SwapCharacters(lua_State* L) {
+    if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
+        luaL_error(L, "Usage: SwapCharacters(index1, index2)");
+        return 0;
+    }
+
+    CCharacterSelection::SwapCharacters(static_cast<int32_t>(lua_tonumber(L, 1)) - 1, static_cast<int32_t>(lua_tonumber(L, 2)) - 1);
+    return 0;
+}
+
 // STATIC: 0x00AC4378
 static FrameScript_Method s_scriptFunctions[] = {
     { "SetCharSelectModelFrame", &Script_SetCharSelectModelFrame },
@@ -385,6 +397,8 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "GetCharacterSelectFacing", &Script_GetCharacterSelectFacing },
     { "SetCharacterSelectFacing", &Script_SetCharacterSelectFacing },
     { "GetSelectBackgroundModel", &Script_GetSelectBackgroundModel },
+    // Custom: character select move up/down arrows
+    { "SwapCharacters", &Script_SwapCharacters },
 };
 
 // VERIFY: 55f0de4b auto

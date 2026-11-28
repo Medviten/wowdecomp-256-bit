@@ -79,6 +79,9 @@ Key pieces:
 - **Realm switching** — WDB caches live per realm in `Cache\WDB\<locale>\<realm>` (`DBCache_UseRealm`, called from
   `CGlueMgr::EnterWorld`); CVar `clearCacheOnExit` deletes them on exit. Choosing a realm whose realm-tagged patches
   differ (`PatchFilesNeedRestart`) saves the realm and restarts the client (`ClientRestart.cpp`).
+- **Character order** — Lua `SwapCharacters(i, j)` (the character select move up/down arrows in WHE-common's
+  GlueXML) reorders the list; saved per realm by GUID in `WTF\CharacterOrder.wtf`, applied in
+  `CCharacterSelection::UpdateCharacterList`. Client-side only: 3.3.5 has no packet for it.
 - **Names** — spaces allowed (`ValidateName.cpp`), name cache is case-sensitive (`DBCacheInstances.cpp`).
 - **Graphics CVars** — `farClipLimit`, `disableFog`, `grassWind*`, `grassParting` (`WorldParam_CVar.cpp`,
   `DetailDoodad.cpp`); camera `cameraZoomLimit`/acceleration/character fade (`Camera_CVar.cpp`); Stormwind

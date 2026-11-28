@@ -1,6 +1,11 @@
 #include "WoW/Common/ComponentCore/RetailRace.h"
 #include "CharacterSelection.h"
+#include <algorithm>
 #include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
 #include "Engine/Source/Event/Event.h"
 #include "Engine/Source/FFX/FFX.h"
@@ -658,6 +663,143 @@ void CCharacterSelection::ShowCharacter() {
     CGlueLoading::StartLoad(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component, newComponent);
 }
 
+// Custom: no counterpart in the original client. The character select order set with the move up/down arrows,
+// kept per realm in WTF\CharacterOrder.wtf as lines of "<realm>\t<guid> <guid> ...". 3.3.5 has no packet to store
+// the order on the server, so it stays on this machine.
+static const char s_characterOrderFile[] = "WTF\\CharacterOrder.wtf";
+
+static const char* GetCharacterOrderRealm() {
+    REALM_INFO* realm = ClientServices::GetSelectedRealm();
+    return realm && *realm->m_realmName ? realm->m_realmName : nullptr;
+}
+
+static bool IsCharacterOrderLine(const std::string& line, const char* realm, size_t& tab) {
+    tab = line.find('\t');
+    return tab != std::string::npos && line.compare(0, tab, realm) == 0;
+}
+
+// Custom: sorts the freshly enumerated list into the saved order; characters not in it (new ones) follow in server order
+static void ApplyCharacterOrder() {
+    TSGrowableArray<CharacterSelectionDisplay>& list = CCharacterSelection::s_characterList;
+    const char* realm = GetCharacterOrderRealm();
+
+    if (!realm || list.Count() < 2) {
+        return;
+    }
+
+    std::vector<uint64_t> order;
+    std::ifstream file(s_characterOrderFile);
+    std::string line;
+    size_t tab;
+
+    while (std::getline(file, line)) {
+        if (IsCharacterOrderLine(line, realm, tab)) {
+            std::istringstream guids(line.substr(tab + 1));
+            uint64_t guid;
+
+            while (guids >> guid) {
+                order.push_back(guid);
+            }
+
+            break;
+        }
+    }
+
+    if (order.empty()) {
+        return;
+    }
+
+    std::vector<size_t> ranks(list.Count());
+    std::vector<uint32_t> indices(list.Count());
+
+    for (uint32_t i = 0; i < list.Count(); i++) {
+        indices[i] = i;
+        ranks[i] = std::find(order.begin(), order.end(), list[i].m_characterInfo.m_guid.m_guid) - order.begin();
+    }
+
+    std::stable_sort(indices.begin(), indices.end(), [&](uint32_t a, uint32_t b) { return ranks[a] < ranks[b]; });
+
+    // The list holds only character info yet (no models), so moving that is enough
+    std::vector<uint8_t> infos(list.Count() * sizeof(CHARACTER_INFO));
+
+    for (uint32_t i = 0; i < list.Count(); i++) {
+        memcpy(&infos[i * sizeof(CHARACTER_INFO)], &list[indices[i]].m_characterInfo, sizeof(CHARACTER_INFO));
+    }
+
+    for (uint32_t i = 0; i < list.Count(); i++) {
+        memcpy(&list[i].m_characterInfo, &infos[i * sizeof(CHARACTER_INFO)], sizeof(CHARACTER_INFO));
+    }
+}
+
+// Custom: writes the list's current order for the selected realm, keeping the other realms' lines
+void CCharacterSelection::SaveCharacterOrder() {
+    const char* realm = GetCharacterOrderRealm();
+
+    if (!realm) {
+        return;
+    }
+
+    std::string contents;
+
+    {
+        std::ifstream file(s_characterOrderFile);
+        std::string line;
+        size_t tab;
+
+        while (std::getline(file, line)) {
+            if (!line.empty() && !IsCharacterOrderLine(line, realm, tab)) {
+                contents += line + '\n';
+            }
+        }
+    }
+
+    contents += realm;
+    contents += '\t';
+
+    for (uint32_t i = 0; i < CCharacterSelection::s_characterList.Count(); i++) {
+        contents += std::to_string(CCharacterSelection::s_characterList[i].m_characterInfo.m_guid.m_guid);
+        contents += ' ';
+    }
+
+    contents += '\n';
+
+    std::ofstream(s_characterOrderFile, std::ios::trunc) << contents;
+}
+
+// Custom: swaps two entries, models included, keeping the selection on the same character
+void CCharacterSelection::SwapCharacters(int32_t first, int32_t second) {
+    int32_t count = static_cast<int32_t>(CCharacterSelection::s_characterList.Count());
+
+    if (first < 0 || second < 0 || first >= count || second >= count || first == second) {
+        return;
+    }
+
+    // Byte swap: moves the owned model pointers without running the destructor
+    alignas(CharacterSelectionDisplay) uint8_t temp[sizeof(CharacterSelectionDisplay)];
+    memcpy(temp, &CCharacterSelection::s_characterList[first], sizeof(temp));
+    memcpy(&CCharacterSelection::s_characterList[first], &CCharacterSelection::s_characterList[second], sizeof(temp));
+    memcpy(&CCharacterSelection::s_characterList[second], temp, sizeof(temp));
+
+    for (int32_t* index : { &CCharacterSelection::s_selectionIndex, &CGlueMgr::s_displayedCharacterIndex }) {
+        if (*index == first) {
+            *index = second;
+        } else if (*index == second) {
+            *index = first;
+        }
+    }
+
+    // lastCharacterIndex follows its character too, for the next time the list loads
+    int32_t last = g_lastCharacterIndexVar->m_intValue;
+
+    if (last == first || last == second) {
+        char indexString[32];
+        SStrPrintf(indexString, sizeof(indexString), "%d", last == first ? second : first);
+        g_lastCharacterIndexVar->Set(indexString, true, false, false, true);
+    }
+
+    CCharacterSelection::SaveCharacterOrder();
+}
+
 // VERIFY: eafa3254 manual
 // OFFSET: 0x004E4610
 void CCharacterSelection::UpdateCharacterList() {
@@ -676,6 +818,8 @@ void CCharacterSelection::UpdateCharacterList() {
     CCharacterSelection::s_raceRestrictions[9] = 0;
 
     ClientServices::Connection()->EnumerateCharacters(&CCharacterSelection::EnumerateCharactersCallback, nullptr);
+    // Custom: the order set with the character select arrows, before lastCharacterIndex picks an entry
+    ApplyCharacterOrder();
 
     if (!CCharacterSelection::s_characterList.Count()) {
         CCharacterSelection::s_selectionIndex = 0;
