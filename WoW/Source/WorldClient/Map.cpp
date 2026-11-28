@@ -99,15 +99,57 @@ float CMap::s_liquidAlphaScale = 0.58333333f;
 // STATIC: 0x00ADFBC4
 int32_t s_mapId = -1;
 
-// Custom: terrain swaps. While a swap is set, the tiles of the base map that the swap map's WDT has are read from the
+// Custom: terrain swaps. While swaps are set, the tiles of the base map that a swap map's WDT has are read from the
 // swap map's folder (World\Maps\<swap>\<swap>_x_y.adt): Cataclysm's phase terrain, such as the Lost Isles after the
-// volcano erupts. The server sets it (see CGGameUI's SMSG_PHASE_SHIFT_CHANGE handler).
-static uint32_t s_terrainSwapMapID;
-static int32_t s_terrainSwapBaseMapID = -1;
-static char s_terrainSwapDir[256];
-static uint8_t s_terrainSwapTiles[4096];  // 1: the swap map has this tile
-static uint8_t s_terrainSwapLoaded[4096]; // 1: the loaded area of this tile came from the swap map
+// volcano erupts (WHE F-102) or the Cataclysm world (F-153). Several can be set (F-152); where two have a tile, the
+// first listed wins. The server sets them (see CGGameUI's SMSG_PHASE_SHIFT_CHANGE handler); loading a map clears them.
+struct TerrainSwap {
+    uint32_t m_mapID;
+    int32_t m_baseMapID;
+    char m_dir[256];
+    uint8_t m_tiles[4096]; // 1: the swap map has this tile
+};
+
+static TerrainSwap s_terrainSwaps[CMap::MAX_TERRAIN_SWAPS];
+static uint32_t s_terrainSwapCount;
+static uint32_t s_terrainSwapLoaded[4096]; // the swap map the loaded area of this tile came from, 0: the base map's
 static bool s_terrainSwapDirty;
+
+// Custom: the swap map whose tile replaces this tile of the current map, 0 for none
+static uint32_t TerrainSwapFor(int32_t index) {
+    for (uint32_t i = 0; i < s_terrainSwapCount; i++) {
+        if (s_terrainSwaps[i].m_baseMapID == s_mapId && s_terrainSwaps[i].m_tiles[index]) {
+            return s_terrainSwaps[i].m_mapID;
+        }
+    }
+
+    return 0;
+}
+
+// Custom: the folder of the swap map whose tile replaces this tile of the current map (its minimap too), or nullptr
+const char* CMap::GetTerrainSwapDir(int32_t tileX, int32_t tileY) {
+    if (tileX < 0 || tileX >= 64 || tileY < 0 || tileY >= 64) {
+        return nullptr;
+    }
+
+    for (uint32_t i = 0; i < s_terrainSwapCount; i++) {
+        if (s_terrainSwaps[i].m_baseMapID == s_mapId && s_terrainSwaps[i].m_tiles[64 * tileY + tileX]) {
+            return s_terrainSwaps[i].m_dir;
+        }
+    }
+
+    return nullptr;
+}
+
+static TerrainSwap* TerrainSwapByMap(uint32_t mapID) {
+    for (uint32_t i = 0; i < s_terrainSwapCount; i++) {
+        if (s_terrainSwaps[i].m_mapID == mapID) {
+            return &s_terrainSwaps[i];
+        }
+    }
+
+    return nullptr;
+}
 
 // STATIC: 0x00ADFBCC
 FVBBList CMap::s_vbbList;
@@ -3046,6 +3088,8 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
     CMap::ClearAllFootprints();
 
     s_mapId = zoneID;
+    // Custom: terrain swaps last only for the map they were set on; the server sends them again after a map change
+    CMap::SetTerrainSwaps(nullptr, nullptr, 0);
     CMap::bActive = 1;
     CMap::bDungeon = 0;
     CMap::bPreload = 1;
@@ -4196,50 +4240,40 @@ void CMap::LoadArea(CMapArea* area) {
     char fileName[256];
     SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->m_index.x, area->m_index.y);
 
-    // Custom: a tile of the swap map replaces the base map's while a terrain swap is set
+    // Custom: a tile of a swap map replaces the base map's while a terrain swap is set
     int32_t index = 64 * area->m_index.y + area->m_index.x;
-    bool swapped = s_terrainSwapMapID && s_terrainSwapBaseMapID == s_mapId && s_terrainSwapTiles[index];
-    s_terrainSwapLoaded[index] = swapped;
+    uint32_t swapMapID = TerrainSwapFor(index);
+    s_terrainSwapLoaded[index] = swapMapID;
 
-    if (swapped) {
-        SStrPrintf(fileName, sizeof(fileName), "World\\Maps\\%s\\%s_%d_%d.adt", s_terrainSwapDir, s_terrainSwapDir, area->m_index.x, area->m_index.y);
+    if (TerrainSwap* swap = swapMapID ? TerrainSwapByMap(swapMapID) : nullptr) {
+        SStrPrintf(fileName, sizeof(fileName), "World\\Maps\\%s\\%s_%d_%d.adt", swap->m_dir, swap->m_dir, area->m_index.x, area->m_index.y);
     }
 
     area->Load(fileName);
 }
 
-// Custom: set the terrain swap, 0 for none. Tiles already loaded are reloaded by PurgeSwappedAreas.
-void CMap::SetTerrainSwap(uint32_t swapMapID, int32_t baseMapID) {
-    if (swapMapID == s_terrainSwapMapID && baseMapID == s_terrainSwapBaseMapID) {
-        return;
-    }
-
-    s_terrainSwapMapID = 0;
-    s_terrainSwapBaseMapID = baseMapID;
-    s_terrainSwapDir[0] = '\0';
-    memset(s_terrainSwapTiles, 0, sizeof(s_terrainSwapTiles));
-    s_terrainSwapDirty = true;
-
-    MapRec* map = swapMapID ? g_mapDB.GetRecord(swapMapID) : nullptr;
+// Custom: read a swap map's WDT, which lists its tiles (MVER, MPHD, then MAIN: 64 x 64 SMAreaInfo, flag 1 = the tile
+// exists). False if the map or its WDT is missing.
+static bool LoadTerrainSwap(TerrainSwap& swap, uint32_t swapMapID, int32_t baseMapID) {
+    MapRec* map = g_mapDB.GetRecord(swapMapID);
 
     if (!map) {
-        return;
+        return false;
     }
 
-    // The swap map's WDT lists its tiles (MVER, MPHD, then MAIN: 64 x 64 SMAreaInfo, flag 1 = the tile exists)
     char wdt[256];
     SStrPrintf(wdt, sizeof(wdt), "World\\Maps\\%s\\%s.wdt", map->m_directory, map->m_directory);
     SFileImpl* file = nullptr;
 
     if (!SFileOpenFile(wdt, &file) || !file) {
         DebugLog("Terrain swap %u: no %s\n", swapMapID, wdt);
-        return;
+        return false;
     }
 
     SIffChunk chunk;
     uint32_t version;
     SMMapHeader header;
-    SMAreaInfo info[4096];
+    static SMAreaInfo info[4096];
     SFileReadFile(file, &chunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
     SFileReadFile(file, &version, sizeof(version), nullptr, nullptr, 0);
     SFileReadFile(file, &chunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
@@ -4249,15 +4283,41 @@ void CMap::SetTerrainSwap(uint32_t swapMapID, int32_t baseMapID) {
     SFileCloseFile(file);
 
     if (!read) {
-        return;
+        return false;
     }
 
     for (uint32_t i = 0; i < 4096; i++) {
-        s_terrainSwapTiles[i] = info[i].m_flags & 1;
+        swap.m_tiles[i] = info[i].m_flags & 1;
     }
 
-    SStrCopy(s_terrainSwapDir, map->m_directory, sizeof(s_terrainSwapDir));
-    s_terrainSwapMapID = swapMapID;
+    swap.m_mapID = swapMapID;
+    swap.m_baseMapID = baseMapID;
+    SStrCopy(swap.m_dir, map->m_directory, sizeof(swap.m_dir));
+    return true;
+}
+
+// Custom: set the terrain swaps, first listed first (none: count 0, or swap map 0). Tiles already loaded are reloaded
+// by PurgeSwappedAreas.
+void CMap::SetTerrainSwaps(const uint32_t* swapMapIDs, const int32_t* baseMapIDs, uint32_t count) {
+    count = count < CMap::MAX_TERRAIN_SWAPS ? count : CMap::MAX_TERRAIN_SWAPS;
+    bool same = count == s_terrainSwapCount;
+
+    for (uint32_t i = 0; same && i < count; i++) {
+        same = swapMapIDs[i] == s_terrainSwaps[i].m_mapID && baseMapIDs[i] == s_terrainSwaps[i].m_baseMapID;
+    }
+
+    if (same) {
+        return;
+    }
+
+    s_terrainSwapCount = 0;
+    s_terrainSwapDirty = true;
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (swapMapIDs[i] && !TerrainSwapByMap(swapMapIDs[i]) && LoadTerrainSwap(s_terrainSwaps[s_terrainSwapCount], swapMapIDs[i], baseMapIDs[i])) {
+            s_terrainSwapCount++;
+        }
+    }
 }
 
 // Custom: free the loaded areas whose terrain the swap changed, so PreUpdateAreas loads them again from the right
@@ -4274,9 +4334,8 @@ void CMap::PurgeSwappedAreas() {
         CMapArea* area = static_cast<CMapArea*>(link->m_owner);
         CMapBaseObjLink* next = CMap::s_unk_ADFBEC.Next(link);
         int32_t index = 64 * area->m_index.y + area->m_index.x;
-        bool swap = s_terrainSwapMapID && s_terrainSwapBaseMapID == s_mapId && s_terrainSwapTiles[index];
 
-        if (swap != (s_terrainSwapLoaded[index] != 0)) {
+        if (TerrainSwapFor(index) != s_terrainSwapLoaded[index]) {
             if (!area->m_asyncObject || !area->m_asyncObject->m_isCurrent) {
                 CMap::FreeBaseObjLink(link);
                 CMap::PurgeArea(area);

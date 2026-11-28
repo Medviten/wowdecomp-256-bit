@@ -6770,14 +6770,23 @@ int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, C
             msg->Get(phase);
             CGGameUI::SetPhaseShift(phase);
 
-            // Custom: servers with terrain swaps (WHE F-102) add the swap map and the map it swaps tiles of (0 and -1:
-            // none). Stock servers send only the phase, which leaves the terrain as it is.
+            // Custom: servers with terrain swaps (WHE F-102, F-152) add (swap map, the map it swaps tiles of) pairs,
+            // first listed first (one pair with swap map 0: none). Stock servers send only the phase, which leaves the
+            // terrain as it is.
             if (!msg->IsRead()) {
-                uint32_t swapMapID = 0;
-                int32_t baseMapID = -1;
-                msg->Get(swapMapID);
-                msg->Get(baseMapID);
-                CMap::SetTerrainSwap(swapMapID, baseMapID);
+                uint32_t swapMapIDs[CMap::MAX_TERRAIN_SWAPS];
+                int32_t baseMapIDs[CMap::MAX_TERRAIN_SWAPS];
+                uint32_t count = 0;
+
+                while (!msg->IsRead() && count < CMap::MAX_TERRAIN_SWAPS) {
+                    swapMapIDs[count] = 0;
+                    baseMapIDs[count] = -1;
+                    msg->Get(swapMapIDs[count]);
+                    msg->Get(baseMapIDs[count]);
+                    count++;
+                }
+
+                CMap::SetTerrainSwaps(swapMapIDs, baseMapIDs, count);
             }
 
             return 1;

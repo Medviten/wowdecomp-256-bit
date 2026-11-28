@@ -61,6 +61,7 @@
 #include "Engine/Source/Gxu/Gxu.h"
 #include "Engine/Source/Gx/CGxMatrixStack.h"
 #include "Engine/Source/Event/CMouseEvent.h"
+#include "WoW/Source/WorldClient/Map.h"
 
 // STATIC: 0x00ACEBAC
 int32_t CGMinimapFrame::s_scaleChanged = 1;
@@ -1307,10 +1308,23 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* path, uint32_t size
         return 0;
     }
 
-    SStrPrintf(path, size, s_minimapTileFormat, map->m_directory, tile[0], tile[1]);
-    MINIMAPMD5NAME* name = s_md5Names.Ptr(path);
+    // Custom: a tile a terrain swap replaces shows the swap map's minimap (F-152), or the map's own if the swap map
+    // has none for it
+    const char* swapDir = CMap::GetTerrainSwapDir(tile[0], tile[1]);
+    const char* dirs[2] = { swapDir ? swapDir : map->m_directory, swapDir ? map->m_directory : nullptr };
 
-    if (!name) {
+    for (const char* dir : dirs) {
+        if (!dir) {
+            break;
+        }
+
+        SStrPrintf(path, size, s_minimapTileFormat, dir, tile[0], tile[1]);
+
+        if (MINIMAPMD5NAME* name = s_md5Names.Ptr(path)) {
+            SStrPrintf(path, size, "%s\\%s", s_minimapTexturePath, name->m_md5Name);
+            return 1;
+        }
+
         // Custom: a tile md5translate.trs doesn't list loads from its plain name, Textures\Minimap\<map>\mapX_YY.blp
         // (later clients' layout), so maps added by patches (the Wandering Isle) need no edit of the shared trs
         char plain[260];
@@ -1320,14 +1334,11 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* path, uint32_t size
             SStrCopy(path, plain, size);
             return 1;
         }
-
-        SysMsgPrintf(STATUS_ERROR, 2, "No minimap texture: \"%s\"", path);
-        *path = 0;
-        return 0;
     }
 
-    SStrPrintf(path, size, "%s\\%s", s_minimapTexturePath, name->m_md5Name);
-    return 1;
+    SysMsgPrintf(STATUS_ERROR, 2, "No minimap texture: \"%s\"", path);
+    *path = 0;
+    return 0;
 }
 
 // VERIFY: dd828e8c manual

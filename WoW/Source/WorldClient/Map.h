@@ -326,8 +326,10 @@ class CMap {
     static void ClearAllFootprints();
     static void RenderFootprints();
     static void PreUpdateAreas(bool addToScene);
-    // Custom: Cataclysm-style terrain swaps (see CMap::SetTerrainSwap)
-    static void SetTerrainSwap(uint32_t swapMapID, int32_t baseMapID);
+    // Custom: Cataclysm-style terrain swaps (see CMap::SetTerrainSwaps)
+    static constexpr uint32_t MAX_TERRAIN_SWAPS = 8;
+    static void SetTerrainSwaps(const uint32_t* swapMapIDs, const int32_t* baseMapIDs, uint32_t count);
+    static const char* GetTerrainSwapDir(int32_t tileX, int32_t tileY);
     static void PurgeSwappedAreas();
     static void UpdateArea(int32_t addToScene, CMapArea* area, CiRect* chunkRect, int32_t depth);
     static void PrepareMapObjDefs(bool addToScene);
