@@ -151,6 +151,11 @@ static TerrainSwap* TerrainSwapByMap(uint32_t mapID) {
     return nullptr;
 }
 
+// Custom: whether the server set this swap map (the world map shows its phase versions of maps, WHE F-153)
+bool CMap::IsTerrainSwapActive(uint32_t swapMapID) {
+    return swapMapID && TerrainSwapByMap(swapMapID);
+}
+
 // STATIC: 0x00ADFBCC
 FVBBList CMap::s_vbbList;
 

@@ -330,6 +330,7 @@ class CMap {
     static constexpr uint32_t MAX_TERRAIN_SWAPS = 8;
     static void SetTerrainSwaps(const uint32_t* swapMapIDs, const int32_t* baseMapIDs, uint32_t count);
     static const char* GetTerrainSwapDir(int32_t tileX, int32_t tileY);
+    static bool IsTerrainSwapActive(uint32_t swapMapID);
     static void PurgeSwappedAreas();
     static void UpdateArea(int32_t addToScene, CMapArea* area, CiRect* chunkRect, int32_t depth);
     static void PrepareMapObjDefs(bool addToScene);

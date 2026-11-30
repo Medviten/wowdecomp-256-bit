@@ -547,7 +547,8 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
     }
 
     int32_t highlight = CGWorldMap::GetMapHighlight(x, y);
-    WorldMapAreaRec* area = highlight ? g_worldMapAreaDB.GetRecord(highlight) : nullptr;
+    // Custom: the phase version's art and bounds while its swap is set (WHE F-153)
+    WorldMapAreaRec* area = highlight ? CGWorldMap::GetShownArea(highlight) : nullptr;
 
     if (area && CGWorldMap::m_currentZone >= 0) {
         AreaTableRec* areaRec = g_areaTableDB.GetRecord(area->m_areaID);
@@ -587,7 +588,7 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
             lua_pushnil(L);
         }
     } else {
-        MapRec* map = g_mapDB.GetRecord(area->m_mapID);
+        MapRec* map = g_mapDB.GetRecord(CGWorldMap::GetAreaMapID(area));
 
         if (map) {
             lua_pushstring(L, map->m_mapName);
@@ -610,7 +611,7 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
         for (int32_t i = 0; i < g_worldMapContinentDB.m_numRecords; i++) {
             WorldMapContinentRec* rec = i < 0 || i >= g_worldMapContinentDB.m_numRecords ? nullptr : &g_worldMapContinentDB.m_records[i];
 
-            if (rec->m_mapID == area->m_mapID) {
+            if (rec->m_mapID == CGWorldMap::GetAreaMapID(area)) {
                 continentRec = rec;
                 break;
             }
@@ -666,15 +667,19 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
     } else {
         lua_pushnumber(L, 1.0);
         lua_pushnumber(L, static_cast<double>(size) / textureSize);
-        int32_t displayMapID = area->m_displayMapID;
+        // Custom: a phase row is placed as its base map's rows; the continent row is the base one, shown as its phase
+        // version (WHE F-153)
+        int32_t displayMapID = CGWorldMap::IsPhaseArea(area) ? -1 : area->m_displayMapID;
 
         for (int32_t i = 0; i < g_worldMapAreaDB.m_numRecords; i++) {
             WorldMapAreaRec* rec = i < 0 || i >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[i];
             int32_t recMapID = rec->m_displayMapID < 0 ? rec->m_mapID : rec->m_displayMapID;
 
-            if (rec->m_areaID || recMapID != (displayMapID >= 0 ? displayMapID : area->m_mapID)) {
+            if (rec->m_areaID || CGWorldMap::IsPhaseArea(rec) || recMapID != (displayMapID >= 0 ? displayMapID : CGWorldMap::GetAreaMapID(area))) {
                 continue;
             }
+
+            rec = CGWorldMap::GetShownArea(rec->m_id);
 
             float parentWidth = rec->m_locLeft - rec->m_locRight;
             float parentHeight = rec->m_locTop - rec->m_locBottom;

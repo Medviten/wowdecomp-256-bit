@@ -32,6 +32,8 @@
 #include "Engine/Source/Model2/M2Model.h"
 #include "WoW/Source/Ui/WorldFrame.h"
 #include "WoW/Source/UIUtil/Camera.h"
+#include "WoW/Source/WorldClient/Map.h"
+#include <cstring>
 
 // STATIC: 0x00BE8EE0
 uint32_t CGWorldMap::m_numLandmarks;
@@ -109,15 +111,201 @@ static int32_t QSortZones(const void* a, const void* b) {
 }
 
 // VERIFY: 0c51c054 manual
+// Custom: phase versions of world maps (WHE F-153). A WorldMapArea row on a terrain swap map (a map with a continent
+// row, area 0, whose display map is set to another map: stock's continent rows have none) is the phase version of
+// the row with the same area on its display map. While the server has that swap set, the world map shows the phase
+// row's art, bounds and overlays in the base row's place (the zone lists keep the base row's id). A phase row of an
+// area the base map has no row for (Cataclysm's Southern Barrens) is an extra zone of the continent while its swap is
+// set. Phase rows are never continents or orphans of their own.
+static int32_t s_phaseMaps[8];
+static uint32_t s_numPhaseMaps;
+
+static void FindPhaseMaps() {
+    s_numPhaseMaps = 0;
+
+    for (int32_t i = 0; i < g_worldMapAreaDB.m_numRecords; i++) {
+        WorldMapAreaRec* rec = &g_worldMapAreaDB.m_records[i];
+
+        if (!rec->m_areaID && rec->m_displayMapID >= 0 && rec->m_displayMapID != rec->m_mapID && s_numPhaseMaps < sizeof(s_phaseMaps) / sizeof(s_phaseMaps[0])) {
+            s_phaseMaps[s_numPhaseMaps++] = rec->m_mapID;
+        }
+    }
+}
+
+bool CGWorldMap::IsPhaseArea(const WorldMapAreaRec* area) {
+    if (!area) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < s_numPhaseMaps; i++) {
+        if (s_phaseMaps[i] == area->m_mapID) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Custom: the map a row's positions are on: a phase row's base map, else the row's own
+int32_t CGWorldMap::GetAreaMapID(const WorldMapAreaRec* area) {
+    return CGWorldMap::IsPhaseArea(area) ? area->m_displayMapID : area->m_mapID;
+}
+
+static bool IsActivePhaseArea(const WorldMapAreaRec* area) {
+    return CGWorldMap::IsPhaseArea(area) && CMap::IsTerrainSwapActive(area->m_mapID);
+}
+
+static int32_t ShownOnMapID(const WorldMapAreaRec* area) {
+    return area->m_displayMapID < 0 ? area->m_mapID : area->m_displayMapID;
+}
+
+// Custom: the row whose art and bounds the world map shows for AREAID: its phase version while that swap is set
+WorldMapAreaRec* CGWorldMap::GetShownArea(int32_t areaID) {
+    WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(areaID);
+
+    if (!area || !s_numPhaseMaps || CGWorldMap::IsPhaseArea(area)) {
+        return area;
+    }
+
+    int32_t mapID = ShownOnMapID(area);
+
+    for (int32_t i = 0; i < g_worldMapAreaDB.m_numRecords; i++) {
+        WorldMapAreaRec* rec = &g_worldMapAreaDB.m_records[i];
+
+        if (rec->m_areaID == area->m_areaID && rec->m_displayMapID == mapID && IsActivePhaseArea(rec)) {
+            return rec;
+        }
+    }
+
+    return area;
+}
+
+// Custom: whether a continent on CONTINENTMAPID lists ZONE: stock's rule (a row with an area shown on that map) for
+// base rows; phase rows only as extra zones (see above)
+static bool IsListedZone(const WorldMapAreaRec* zone, int32_t continentMapID) {
+    if (!zone->m_areaID) {
+        return false;
+    }
+
+    if (!CGWorldMap::IsPhaseArea(zone)) {
+        return ShownOnMapID(zone) == continentMapID;
+    }
+
+    if (zone->m_displayMapID != continentMapID || !IsActivePhaseArea(zone)) {
+        return false;
+    }
+
+    for (int32_t i = 0; i < g_worldMapAreaDB.m_numRecords; i++) {
+        WorldMapAreaRec* rec = &g_worldMapAreaDB.m_records[i];
+
+        if (rec->m_areaID == zone->m_areaID && !CGWorldMap::IsPhaseArea(rec) && ShownOnMapID(rec) == continentMapID) {
+            return false; // the phase version of a listed zone
+        }
+    }
+
+    return true;
+}
+
+// Custom: CGWorldMap::InitializeGame's zone list and zone map (.zmp) of a continent, moved here so RefreshPhaseMaps
+// can build them again. The zone map is the shown continent row's (a phase continent's while its swap is set), and
+// its areas are matched against the zone list.
+static void BuildContinentZones(WorldMapContinentInfo* continent, WorldMapAreaRec* area) {
+    uint32_t numZones = 0;
+
+    for (int32_t j = 0; j < g_worldMapAreaDB.m_numRecords; j++) {
+        if (IsListedZone(&g_worldMapAreaDB.m_records[j], area->m_mapID)) {
+            numZones++;
+        }
+    }
+
+    continent->m_zones.SetCount(numZones);
+
+    uint32_t zoneIndex = 0;
+
+    for (int32_t j = 0; j < g_worldMapAreaDB.m_numRecords; j++) {
+        WorldMapAreaRec* zone = &g_worldMapAreaDB.m_records[j];
+
+        if (IsListedZone(zone, area->m_mapID)) {
+            continent->m_zones.m_data[zoneIndex++] = zone->m_id;
+        }
+    }
+
+    qsort(continent->m_zones.m_data, zoneIndex, sizeof(int32_t), QSortZones);
+
+    memset(continent->m_zoneMap, 0, sizeof(continent->m_zoneMap));
+    WorldMapAreaRec* shown = CGWorldMap::GetShownArea(area->m_id);
+    char fileName[260];
+    SStrPrintf(fileName, sizeof(fileName), "Interface\\WorldMap\\%s.zmp", shown->m_areaName);
+
+    SFileImpl* file;
+
+    if (!SFileOpenFile(fileName, &file)) {
+        return;
+    }
+
+    SFileReadFile(file, continent->m_zoneMap, sizeof(continent->m_zoneMap), nullptr, nullptr, 0);
+    SFileCloseFile(file);
+
+    for (uint32_t y = 0; y < 128; y++) {
+        for (uint32_t x = 0; x < 128; x++) {
+            int32_t areaID = continent->m_zoneMap[y][x];
+            continent->m_zoneMap[y][x] = 0;
+
+            if (!areaID) {
+                continue;
+            }
+
+            AreaTableRec* areaRec = g_areaTableDB.GetRecord(areaID);
+
+            if (!areaRec) {
+                continue;
+            }
+
+            if (areaRec->m_parentAreaID) {
+                areaID = areaRec->m_parentAreaID;
+            }
+
+            for (uint32_t k = 0; k < zoneIndex; k++) {
+                WorldMapAreaRec* zone = g_worldMapAreaDB.GetRecord(continent->m_zones.m_data[k]);
+
+                if (zone && zone->m_areaID == areaID) {
+                    continent->m_zoneMap[y][x] = zone->m_id;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// Custom: the terrain swaps changed (SMSG_SET_PHASE_SHIFT): rebuild the zone lists and show the player's zone
+void CGWorldMap::RefreshPhaseMaps() {
+    if (!s_numPhaseMaps) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < CGWorldMap::m_continents.Count(); i++) {
+        WorldMapContinentInfo* continent = &CGWorldMap::m_continents.m_data[i];
+        WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(continent->m_areaID);
+
+        if (area) {
+            BuildContinentZones(continent, area);
+        }
+    }
+
+    CGWorldMap::SetMapToCurrentZone(0);
+}
+
 // OFFSET: 0x00547EB0
 void CGWorldMap::InitializeGame() {
     uint32_t numAreas = g_worldMapAreaDB.m_numRecords;
     uint32_t numContinents = 0;
+    // Custom: phase rows (WHE F-153) are never continents or orphans
+    FindPhaseMaps();
 
     for (int32_t i = 0; i < g_worldMapAreaDB.m_numRecords; i++) {
         WorldMapAreaRec* area = i < 0 || i >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[i];
 
-        if (area && !area->m_areaID) {
+        if (area && !area->m_areaID && !CGWorldMap::IsPhaseArea(area)) {
             numContinents++;
         }
     }
@@ -129,7 +317,7 @@ void CGWorldMap::InitializeGame() {
     for (int32_t i = 0; i < static_cast<int32_t>(numAreas); i++) {
         WorldMapAreaRec* area = i < 0 || i >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[i];
 
-        if (!area || area->m_areaID) {
+        if (!area || area->m_areaID || CGWorldMap::IsPhaseArea(area)) {
             continue;
         }
 
@@ -137,39 +325,9 @@ void CGWorldMap::InitializeGame() {
         continent->m_mapID = area->m_mapID;
         continent->m_areaID = area->m_id;
 
-        uint32_t numZones = 0;
-
-        for (int32_t j = 0; j < static_cast<int32_t>(numAreas); j++) {
-            WorldMapAreaRec* zone = j < 0 || j >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[j];
-            int32_t mapID = zone->m_displayMapID;
-
-            if (mapID < 0) {
-                mapID = zone->m_mapID;
-            }
-
-            if (zone->m_areaID && mapID == area->m_mapID) {
-                numZones++;
-            }
-        }
-
-        continent->m_zones.SetCount(numZones);
-
-        uint32_t zoneIndex = 0;
-
-        for (int32_t j = 0; j < static_cast<int32_t>(numAreas); j++) {
-            WorldMapAreaRec* zone = j < 0 || j >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[j];
-            int32_t mapID = zone->m_displayMapID;
-
-            if (mapID < 0) {
-                mapID = zone->m_mapID;
-            }
-
-            if (zone->m_areaID && mapID == area->m_mapID) {
-                continent->m_zones.m_data[zoneIndex++] = zone->m_id;
-            }
-        }
-
-        qsort(continent->m_zones.m_data, zoneIndex, sizeof(int32_t), QSortZones);
+        // Custom: the zone list and the zone map (.zmp) are built by BuildContinentZones, which RefreshPhaseMaps
+        // calls again when the terrain swaps change (WHE F-153)
+        BuildContinentZones(continent, area);
 
         for (int32_t j = 0; j < g_worldMapContinentDB.m_numRecords; j++) {
             WorldMapContinentRec* rec = j < 0 || j >= g_worldMapContinentDB.m_numRecords ? nullptr : &g_worldMapContinentDB.m_records[j];
@@ -189,51 +347,6 @@ void CGWorldMap::InitializeGame() {
             }
         }
 
-        char fileName[260];
-        SStrPrintf(fileName, sizeof(fileName), "Interface\\WorldMap\\%s.zmp", area->m_areaName);
-
-        SFileImpl* file;
-
-        if (SFileOpenFile(fileName, &file)) {
-            SFileReadFile(file, continent->m_zoneMap, sizeof(continent->m_zoneMap), nullptr, nullptr, 0);
-            SFileCloseFile(file);
-
-            for (uint32_t y = 0; y < 128; y++) {
-                for (uint32_t x = 0; x < 128; x++) {
-                    int32_t areaID = continent->m_zoneMap[y][x];
-                    continent->m_zoneMap[y][x] = 0;
-
-                    if (!areaID) {
-                        continue;
-                    }
-
-                    AreaTableRec* areaRec = g_areaTableDB.GetRecord(areaID);
-
-                    if (!areaRec) {
-                        continue;
-                    }
-
-                    if (areaRec->m_parentAreaID) {
-                        areaID = areaRec->m_parentAreaID;
-                    }
-
-                    for (int32_t k = 0; k < static_cast<int32_t>(numAreas); k++) {
-                        WorldMapAreaRec* zone = k < 0 || k >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[k];
-                        int32_t mapID = zone->m_displayMapID;
-
-                        if (mapID < 0) {
-                            mapID = zone->m_mapID;
-                        }
-
-                        if (mapID == area->m_mapID && zone->m_areaID == areaID) {
-                            continent->m_zoneMap[y][x] = zone->m_id;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
         continentIndex++;
     }
 
@@ -242,7 +355,7 @@ void CGWorldMap::InitializeGame() {
     for (int32_t i = 0; i < static_cast<int32_t>(numAreas); i++) {
         WorldMapAreaRec* zone = i < 0 || i >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[i];
 
-        if (!zone || !zone->m_areaID) {
+        if (!zone || !zone->m_areaID || CGWorldMap::IsPhaseArea(zone)) {
             continue;
         }
 
@@ -271,7 +384,7 @@ void CGWorldMap::InitializeGame() {
         for (int32_t i = 0; i < static_cast<int32_t>(numAreas); i++) {
             WorldMapAreaRec* zone = i < 0 || i >= g_worldMapAreaDB.m_numRecords ? nullptr : &g_worldMapAreaDB.m_records[i];
 
-            if (!zone || !zone->m_areaID) {
+            if (!zone || !zone->m_areaID || CGWorldMap::IsPhaseArea(zone)) {
                 continue;
             }
 
@@ -508,9 +621,12 @@ bool CGWorldMap::GetWorldPosition(const C3Vector& position, int32_t mapID, float
 
     WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(areaID);
 
-    if (!area || (area->m_mapID != mapID && area->m_mapID != newMapID)) {
+    // Custom: a phase row (an extra zone) is on its base map; positions use the shown (phase) row's bounds (WHE F-153)
+    if (!area || (CGWorldMap::GetAreaMapID(area) != mapID && CGWorldMap::GetAreaMapID(area) != newMapID)) {
         return false;
     }
+
+    area = CGWorldMap::GetShownArea(areaID);
 
     C2Vector pos = CGWorldMap::m_currentZone >= 0 ? C2Vector(position) : transformed;
     int32_t dungeonMap = dungeonMapID;
@@ -578,7 +694,8 @@ void CGWorldMap::GetPOIPosition(const AreaPOIRec* poi, float* x, float* y) {
     if (poi->m_flags & 0x400) {
         WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(CGWorldMap::GetZoneID(CGWorldMap::m_currentContinent, CGWorldMap::m_currentZone));
 
-        if (!area || area->m_areaID != poi->m_areaID || area->m_mapID != poi->m_continentID) {
+        // Custom: an extra phase zone is on its base map (WHE F-153)
+        if (!area || area->m_areaID != poi->m_areaID || CGWorldMap::GetAreaMapID(area) != poi->m_continentID) {
             return;
         }
     }
@@ -685,6 +802,11 @@ void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
         } else {
             WorldMapContinentInfo& current = CGWorldMap::m_continents.m_data[CGWorldMap::m_currentContinent];
             mapAreaID = CGWorldMap::m_currentZone < 0 ? current.m_areaID : current.m_zones.m_data[CGWorldMap::m_currentZone];
+        }
+
+        // Custom: the overlays of the phase version while its swap is set (WHE F-153)
+        if (WorldMapAreaRec* shown = CGWorldMap::GetShownArea(mapAreaID)) {
+            mapAreaID = shown->m_id;
         }
 
         for (int32_t i = 0; i < g_worldMapOverlayDB.m_numRecords; i++) {
@@ -1032,7 +1154,8 @@ const char* CGWorldMap::GetCurrentMapName() {
         return nullptr;
     }
 
-    WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(areaID);
+    // Custom: the art of the phase version while its swap is set (WHE F-153)
+    WorldMapAreaRec* area = CGWorldMap::GetShownArea(areaID);
 
     if (!area) {
         return nullptr;
@@ -1082,8 +1205,10 @@ int32_t CGWorldMap::GetCurrentMapHeight() {
         width = continentRec->m_rightBoundary - continentRec->m_leftBoundary + 1;
         height = continentRec->m_bottomBoundary - continentRec->m_topBoundary + 1;
     } else {
-        width = area->m_locLeft - area->m_locRight;
-        height = area->m_locTop - area->m_locBottom;
+        // Custom: the shown (phase) row's bounds (WHE F-153)
+        WorldMapAreaRec* shown = CGWorldMap::GetShownArea(areaID);
+        width = shown->m_locLeft - shown->m_locRight;
+        height = shown->m_locTop - shown->m_locBottom;
     }
 
     if (0.0 == width || 0.0 == height) {
@@ -1139,7 +1264,8 @@ int32_t CGWorldMap::GetMapAreaFromPos(float x, float y) {
         return 0;
     }
 
-    WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(areaID);
+    // Custom: the shown (phase) row's bounds, on its base map (WHE F-153)
+    WorldMapAreaRec* area = CGWorldMap::GetShownArea(areaID);
 
     if (!area) {
         return 0;
@@ -1151,8 +1277,8 @@ int32_t CGWorldMap::GetMapAreaFromPos(float x, float y) {
     float topY;
     float bottomX;
     float bottomY;
-    CGWorldMap::TransformPosition(area->m_mapID, area->m_locTop, area->m_locLeft, &mapID, &topX, &topY, &dungeonMapID);
-    CGWorldMap::TransformPosition(area->m_mapID, area->m_locBottom, area->m_locRight, &mapID, &bottomX, &bottomY, &dungeonMapID);
+    CGWorldMap::TransformPosition(CGWorldMap::GetAreaMapID(area), area->m_locTop, area->m_locLeft, &mapID, &topX, &topY, &dungeonMapID);
+    CGWorldMap::TransformPosition(CGWorldMap::GetAreaMapID(area), area->m_locBottom, area->m_locRight, &mapID, &bottomX, &bottomY, &dungeonMapID);
     double clampedX = x >= 1.0f ? 1.0 : x < 0.0f ? 0.0 : x;
     double clampedY = y >= 1.0f ? 1.0 : y < 0.0f ? 0.0 : y;
     double rangeY = topY - bottomY;

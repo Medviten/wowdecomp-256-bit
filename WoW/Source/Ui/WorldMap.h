@@ -11,6 +11,7 @@ class AreaPOIRec;
 class C3Vector;
 class CSimpleFrame;
 class CSimpleModel;
+class WorldMapAreaRec;
 class WorldMapContinentRec;
 
 struct DebugElement {
@@ -105,6 +106,12 @@ class CGWorldMap {
     static int32_t GetCurrentMapHeight();
     static bool GetPlayerPosition(WOWGUID guid, float* x, float* y);
     static int32_t GetCurrentAreaID();
+
+    // Custom: phase versions of world maps (WHE F-153), see WorldMap.cpp
+    static bool IsPhaseArea(const WorldMapAreaRec* area);
+    static int32_t GetAreaMapID(const WorldMapAreaRec* area);
+    static WorldMapAreaRec* GetShownArea(int32_t areaID);
+    static void RefreshPhaseMaps();
 };
 
 void WorldMapRegisterScriptFunctions();
