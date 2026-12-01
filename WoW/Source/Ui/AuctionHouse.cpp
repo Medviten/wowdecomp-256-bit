@@ -2240,7 +2240,9 @@ uint32_t CalculateAuctionDeposit(uint32_t depositRate, uint32_t sellPrice, uint3
     for (uint32_t i = 0; i < 3; i++) {
         if (runTime == s_depositRunTimes[i]) {
             uint32_t deposit = static_cast<uint32_t>(static_cast<float>(depositRate * sellPrice / 100) * runTime * 0.0041666669f);
-            return deposit < 100 ? 100 : deposit;
+            // Custom: the shown minimum is 1 copper (was 100, 1 silver), matching WHE F-089's AuctionHouse.MinimumDeposit = 1.
+            // A server with the stock minimum still charges 1 silver for deposits this shows as lower.
+            return deposit < 1 ? 1 : deposit;
         }
     }
 
