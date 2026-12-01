@@ -240,5 +240,7 @@ extern CTexture* s_blipTexture;
 extern CTexture* s_iconTexture;
 
 void MinimapSetZoom(uint32_t zoom);
+// Custom: re-applies the saved zoom CVars after the per-character config cache loads.
+void MinimapRestoreSavedZoom();
 
 #endif

@@ -6198,6 +6198,8 @@ static void AccountVariablesLoadedCallback(HOSFILE localFile, HOSFILE cacheFile,
 
     if (flag == 0x20) {
         camera->RestoreSavedDistancePitch();
+        // Custom: the minimap zoom is a per-character CVar too; restore it like the camera.
+        MinimapRestoreSavedZoom();
     }
 
     if (!s_accountDataPending) {

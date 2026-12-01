@@ -3661,6 +3661,23 @@ void MinimapSetZoom(uint32_t zoom) {
     }
 }
 
+// Custom: the zoom CVars are per-character (config-cache.wtf), which the server's account data can deliver after
+// MinimapInitialize has read them, so the stock client often came up at the default zoom. Re-read them once the
+// per-character CVars have loaded (AccountVariablesLoadedCallback).
+void MinimapRestoreSavedZoom() {
+    int32_t outdoor = g_minimapZoomCVar->m_intValue;
+    int32_t indoor = g_minimapInsideZoomCVar->m_intValue;
+    outdoor = outdoor < 0 ? 0 : (outdoor > 5 ? 5 : outdoor);
+    indoor = indoor < 0 ? 0 : (indoor > 5 ? 5 : indoor);
+
+    if (outdoor != s_outdoorZoom || indoor != s_indoorZoom) {
+        s_outdoorZoom = outdoor;
+        s_indoorZoom = indoor;
+        s_updateFlags |= 0x1;
+        FrameScript_SignalEvent(SCRIPT_EVENT_MINIMAP_UPDATE_ZOOM, nullptr);
+    }
+}
+
 // VERIFY: a04b4793 auto
 // OFFSET: 0x007F3B40
 int32_t MinimapGetZoom() {
