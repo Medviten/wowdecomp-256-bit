@@ -1,38 +1,10 @@
 # wowdecomp
 
-A C++ decompilation of the World of Warcraft 3.3.5a client (`Wow.exe`, build 12340, June 2010).
-
-Join the discord for other clients and to show off some cool stuff you build.
-
-https://discord.gg/DsZMGUD8aT
+A heavily modified C++ decompilation of the WotLK 3.3.5a client (`Wow.exe`, build 12340, June 2010), primarily for the purpose of adding more than 31 races using [WHE](https://github.com/Medviten/WHE-256-bit) (current limit is 255). The custom racemasks require a [custom AzerothCore](https://github.com/Medviten/azerothcore-wotlk-256-bit) server and [custom DBCs](https://github.com/Medviten/DBCTool-256-bit) to work, but the client also accepts regular 32-bit racemasks.
 
 Every function is reconstructed from the original binary and keeps the address it came from in an
 `// OFFSET:` tag, so each one can be compared against the original. The source tree follows the layout
 of the original client (`Engine/Source/<Module>`, `WoW/Source/<Module>`, original file names).
-
-x64 is the main target. Win32 still builds and is used to check struct layouts against the 32-bit
-original.
-
-## Progress
-
-The percentages below measure how much of the original binary has a counterpart in this source tree. They do
-**not** say how much of the game works, and the missing part is not missing gameplay: the client builds into a
-complete executable and the game is 100% playable. Bugs could still be hiding, though; a ported function can behave differently
-from the original.
-
-Measured against the 12340 binary on 2026-10-15. A function counts as ported when its address is
-tagged in the source.
-
-| | Ported | Total | Share of the original |
-|---|---:|---:|---:|
-| Functions | 24,515 | 27,157 | 90.3% |
-| Code bytes | 5,270,186 | 5,656,573 | 93.2% |
-
-The total leaves out 658 functions that IDA identifies as compiler library code and 132 import thunks.
-Most of the untagged remainder is code the build gets elsewhere: compiler-generated code (static
-initializers, template instances) that our compiler emits on its own, C runtime helpers, and third-party
-libraries that are linked from their upstream sources instead of being decompiled (FreeType, zlib, PCRE,
-parts of FMOD Ex).
 
 ## Requirements
 
@@ -49,8 +21,8 @@ parts of FMOD Ex).
 From a Developer PowerShell or any shell with `cmake` on `PATH`:
 
 ```powershell
-git clone https://github.com/SatyPardus/wowdecomp.git
-cd wowdecomp
+git clone https://github.com/Medviten/wowdecomp-256-bit.git
+cd wowdecomp-256-bit
 
 # x64 (main target)
 cmake -S . -B build/x64 -G "Visual Studio 17 2022" -A x64
@@ -120,6 +92,7 @@ otherwise they keep their DBC model and customization:
 
 ## Special thanks
 
+- [SatyPardus](https://github.com/SatyPardus)
 - [binana](https://github.com/thunderbrewhq/binana)
 - [thunderbrew](https://github.com/thunderbrewhq/thunderbrew)
 - [whoa](https://github.com/whoahq/whoa)
