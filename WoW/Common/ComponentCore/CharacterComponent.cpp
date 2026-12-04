@@ -296,6 +296,11 @@ void* CCharacterComponent::LoadItemComponentTexture(const ItemDisplayInfoRec* di
 
     if (!SFile::FileExists(s_path)) {
         s_path[strlen(s_path) - 5] = s_fileDecorations[this->m_data.m_preferences.m_sexID][0];
+
+        // Custom: ported Cata/MoP armour often ships only one sex's texture; wear the other sex's rather than nothing
+        if (!SFile::FileExists(s_path)) {
+            s_path[strlen(s_path) - 5] = s_fileDecorations[this->m_data.m_preferences.m_sexID == 0 ? 1 : 0][0];
+        }
     }
 
     return TextureCacheCreateTexture(s_path);
