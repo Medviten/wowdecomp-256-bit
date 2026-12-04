@@ -150,7 +150,7 @@ void CMapObj::Load() {
 
 // VERIFY: 4e3ee2fd auto
 // OFFSET: 0x007D7710
-void CMapObj::CreateMaterial(uint8_t texture) {
+void CMapObj::CreateMaterial(uint16_t texture) {
     SMOMaterial& material = this->m_materialList[texture];
 
     if (material.Textures()[0]) {
@@ -544,7 +544,14 @@ void CMapObjGroup::Create() {
     CMapObj* mapObj = this->m_parent;
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(this->m_batchListCount); i++) {
-        mapObj->CreateMaterial(this->m_batchList[i].m_texture);
+        // Custom: flag 0x02 means a 16-bit material id (SMOBatch::Material). Some converters set the flag and write a
+        // real box there; when that "id" is past the material list, fall back to the byte so it can't index past it.
+        SMOBatch& batch = this->m_batchList[i];
+        if ((batch.m_flags & 0x2) && batch.Material() >= mapObj->m_materialsCount) {
+            batch.m_flags &= ~0x2;
+        }
+
+        mapObj->CreateMaterial(batch.Material());
     }
 
     this->m_unkLoadedFlag = (this->m_unkLoadedFlag & ~0x2) | 0x1;
@@ -573,7 +580,7 @@ void CMapObjGroup::Create() {
     for (uint32_t i = 0; i < batchCount; i++) {
         SMOBatch& batch = this->m_batchList[i];
 
-        if (mapObj->m_materialList[batch.m_texture].m_blendMode) {
+        if (mapObj->m_materialList[batch.Material()].m_blendMode) {
             this->m_unkLoadedFlag &= ~0x4;
             break;
         }
@@ -598,7 +605,7 @@ void CMapObjGroup::Create() {
     }
 
     for (uint32_t i = 0; i < batchCount; i++) {
-        if (mapObj->m_materialList[this->m_batchList[i].m_texture].m_shader == 6) {
+        if (mapObj->m_materialList[this->m_batchList[i].Material()].m_shader == 6) {
             this->m_unkLoadedFlag |= 0x8;
             return;
         }

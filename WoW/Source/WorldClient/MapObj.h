@@ -194,7 +194,7 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     CMapObjGroup* GetGroup(int32_t index, int32_t a3);
     int32_t IsGroupLoading(int32_t index);
     void RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, m_link)>* frustumList);
-    void CreateMaterial(uint8_t texture);
+    void CreateMaterial(uint16_t texture);  // Custom: uint16_t for wide batch materials (SMOBatch::Material)
     void CreateMaterials();
     bool TestBounds(CAaBox& box);
     bool TestBounds(C3Vector& start, C3Vector& end);
@@ -246,6 +246,12 @@ struct SMOBatch {
     /* 0014 */ uint16_t m_vertexEnd;
     /* 0016 */ uint8_t m_flags;
     /* 0017 */ uint8_t m_texture;
+
+    // Custom: Legion+ WMOs set flag 0x02 and keep a 16-bit material id where the box's top Z (m_tz) was, so
+    // groups with more than 256 materials (Legion Dalaran) draw the right ones. Use this instead of m_texture.
+    uint16_t Material() const {
+        return (this->m_flags & 0x2) ? static_cast<uint16_t>(this->m_tz) : this->m_texture;
+    }
 };
 
 struct SMODoodadSet {
