@@ -144,12 +144,15 @@ bool CWorldParam::BakedShadowMapsCallback(CVar* var, const char* oldValue, const
     return true;
 }
 
-// Custom: farClipLimit 0 keeps the stock caps; otherwise 183-100000 yards. Re-applies farclip so it takes effect at once.
+// Custom: farClipLimit 0 keeps the stock caps; otherwise 183-5000 yards. Re-applies farclip so it takes effect at once.
+// The top is 5000 because CMapRenderChunk::UpdatePools sizes its terrain vertex/index pools by the square of farclip
+// (~280 MB at 5000, against ~20 MB at the stock 1583); far above that the size overflows the pool's int32 and the
+// client crashes (100000 did), and the streamed area grows to whole continents.
 static bool FarClipLimitCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float limit = SStrToFloat(value);
 
-    if (limit != 0.0f && (limit < 550.0f / 3.0f || limit > 100000.0f)) {
-        ConsoleWrite("farClipLimit must be 0 (stock) or 183-100000.", DEFAULT_COLOR);
+    if (limit != 0.0f && (limit < 550.0f / 3.0f || limit > 5000.0f)) {
+        ConsoleWrite("farClipLimit must be 0 (stock) or 183-5000.", DEFAULT_COLOR);
         return false;
     }
 

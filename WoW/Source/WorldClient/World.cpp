@@ -1327,9 +1327,10 @@ float World::ValidateFarClip(float farClip, int32_t mapID) {
         maxFarClip = 2375.0f / 3.0f;
     }
 
-    // Custom: farClipLimit above 0 replaces the stock caps (~791, or ~1583 with farClipOverride)
+    // Custom: farClipLimit above 0 replaces the stock caps (~791, or ~1583 with farClipOverride). Held to 5000 here too
+    // (see FarClipLimitCallback), so a larger value saved by an older build can't crash the client at load.
     if (CWorldParam::cvar_farClipLimit && CWorldParam::cvar_farClipLimit->m_floatValue > 0.0f) {
-        maxFarClip = CWorldParam::cvar_farClipLimit->m_floatValue;
+        maxFarClip = CWorldParam::cvar_farClipLimit->m_floatValue < 5000.0f ? CWorldParam::cvar_farClipLimit->m_floatValue : 5000.0f;
     }
 
     if (farClip < 550.0f / 3.0f) {

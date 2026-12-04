@@ -1837,7 +1837,7 @@ static int32_t Script_GetCVarMax(lua_State* L) {
     } else if (!SStrCmpI(name, "farclip", STORM_MAX_STR)) {
         // Custom: report farClipLimit as the max when set, so UI sliders built on GetCVarMax can reach it
         CVar* limit = CVar::Lookup("farClipLimit");
-        lua_pushnumber(L, limit && limit->m_floatValue > 0.0f ? limit->m_floatValue : 1277.0);
+        lua_pushnumber(L, limit && limit->m_floatValue > 0.0f ? (limit->m_floatValue < 5000.0f ? limit->m_floatValue : 5000.0) : 1277.0);
     } else if (!SStrCmpI(name, "cameraDistanceMaxFactor", STORM_MAX_STR)) {
         // Custom: the factor that reaches cameraZoomLimit (at least the stock slider's 2), so the camera panel's
         // Max Camera Distance slider, built on GetCVarMax, runs up to the zoom limit (wxl-maxzoom's slider)
