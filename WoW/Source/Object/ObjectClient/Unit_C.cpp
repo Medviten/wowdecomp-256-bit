@@ -23235,19 +23235,21 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* 
 // VERIFY: ba7cd01f manual
 // OFFSET: 0x00729BD0
 bool CGUnit_C::IsValidFollowTarget(CGUnit_C* unit) {
-    // Custom: NPCs are valid follow targets too (stock: players only). The faction group check is for players only,
-    // as most NPC faction templates have no player faction group; CanAttack still rules out hostile NPCs.
+    // Custom: any NPC is a valid follow target, hostile ones included (stock: players only). The faction group and
+    // CanAttack checks below still apply to players.
     if (unit == this || unit->m_unit->m_unitFieldCharmedby) {
         return false;
     }
 
-    if (unit->m_obj->m_type & TYPEMASK_PLAYER) {
-        FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(this->m_unit->m_unitFieldFactiontemplate);
-        FactionTemplateRec* other = g_factionTemplateDB.GetRecord(unit->m_unit->m_unitFieldFactiontemplate);
+    if (!(unit->m_obj->m_type & TYPEMASK_PLAYER)) {
+        return true;
+    }
 
-        if (faction && other && faction->m_factionGroup != other->m_factionGroup) {
-            return false;
-        }
+    FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(this->m_unit->m_unitFieldFactiontemplate);
+    FactionTemplateRec* other = g_factionTemplateDB.GetRecord(unit->m_unit->m_unitFieldFactiontemplate);
+
+    if (faction && other && faction->m_factionGroup != other->m_factionGroup) {
+        return false;
     }
 
     return !this->CanAttack(unit);
