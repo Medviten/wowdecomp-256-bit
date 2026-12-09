@@ -1387,7 +1387,10 @@ void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, in
 
     Liquid::SetShadersEnabled(shaders);
     Liquid::SetSpecularEnabled(CMap::enableSpecular);
-    Liquid::CMaterialBank::Destroy();
+    // Custom: chunk liquids kept by an adopting seamless handoff still render with these materials
+    if (!CMap::s_softSwapAdopt) {
+        Liquid::CMaterialBank::Destroy();
+    }
 }
 
 // VERIFY: 5c8f2417 manual

@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <ctime>
 #include <malloc.h>
 #include <new>
+#include <vector>
 #include "ObjectMgrClient.h"
 #include "Engine/Source/Base/CDataStore.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
@@ -1262,6 +1264,9 @@ void ClntObjMgrDestroy() {
     delete mgr;
 }
 
+// Custom: objects kept across a seamless handoff that the new map has not re-sent yet
+static std::vector<uint64_t> s_seamlessKept;
+
 // VERIFY: 362ba495 manual
 // OFFSET: 0x004D6AE0
 static CGObject_C* GetUpdateObject(WOWGUID guid, int32_t* reenabled) {
@@ -1323,6 +1328,8 @@ static int32_t CreateObject(CDataStore* msg, uint32_t time) {
     CGObject_C* object = GetUpdateObject(guid, &reenabled);
 
     if (object) {
+        s_seamlessKept.erase(std::remove(s_seamlessKept.begin(), s_seamlessKept.end(), guid.m_guid),
+            s_seamlessKept.end()); // re-sent by the new map: no longer at risk of being stale
         CClientObjCreate::Skip(msg);
 
         if (!FillInPartialObjectData(object, object->m_obj->m_guid, msg, false, true)) {
@@ -1606,6 +1613,79 @@ static void UpdateOutOfRangeObjects(CDataStore* msg) {
     }
 
     CVehiclePassenger_C::ExecutePendingRescueTransitions();
+}
+
+// Custom: takes the objects out of range the same way SMSG_UPDATE_OBJECT's out-of-range block does.
+static void SeamlessTakeOutOfRange(const std::vector<CGObject_C*>& leaving) {
+    CVehiclePassenger_C::StartAddingPendingRescueTransitions();
+
+    for (CGObject_C* object : leaving) {
+        object->HandleOutOfRange(static_cast<OUT_OF_RANGE_TYPE>(0));
+
+        if (object->IsObjectLocked()) {
+            object->SetDisablePending(1);
+        } else {
+            object->SetDisablePending(0);
+            object->Disable();
+        }
+    }
+
+    for (CGObject_C* object : leaving) {
+        if (!object->IsObjectLocked()) {
+            ObjDelete(object);
+        }
+    }
+
+    CVehiclePassenger_C::ExecutePendingRescueTransitions();
+}
+
+// Custom: seamless map handoff. Takes every object out of range except the active player, its items
+// and `keep` (the server's ship and the others aboard, re-sent by the new map under the same GUIDs, so they stay
+// the same objects), so the new map's objects arrive clean.
+uint32_t ClntObjMgrSeamlessRemoveObjects(const std::vector<uint64_t>& keep) {
+    WOWGUID player = ClntObjMgrGetActivePlayer();
+    std::vector<CGObject_C*> leaving;
+    s_seamlessKept.clear();
+
+    for (CGObject_C* object = s_curMgr->m_objects.m_fulllist.Head(); object;
+         object = s_curMgr->m_objects.m_fulllist.Next(object)) {
+        uint64_t guid = object->m_obj->m_guid.m_guid;
+
+        if (guid == player.m_guid || (object->m_obj->m_type & TYPEMASK_ITEM)) {
+            continue;
+        }
+
+        if (std::find(keep.begin(), keep.end(), guid) != keep.end()) {
+            s_seamlessKept.push_back(guid);
+            continue;
+        }
+
+        leaving.push_back(object);
+    }
+
+    SeamlessTakeOutOfRange(leaving);
+    return static_cast<uint32_t>(leaving.size());
+}
+
+// Custom: kept objects the new map has not re-sent by now (the server never made them visible there)
+// would otherwise stay forever, since the server does not know the client still has them.
+uint32_t ClntObjMgrSeamlessDropStaleKept() {
+    std::vector<CGObject_C*> leaving;
+
+    for (uint64_t guid : s_seamlessKept) {
+        if (CGObject_C* object = s_curMgr->m_objects.Ptr(static_cast<uint32_t>(guid), CHashKeyGUID(guid))) {
+            leaving.push_back(object);
+        }
+    }
+
+    s_seamlessKept.clear();
+    SeamlessTakeOutOfRange(leaving);
+    return static_cast<uint32_t>(leaving.size());
+}
+
+// Custom: seamless map handoff
+void ClntObjMgrSetMapID(uint32_t mapId) {
+    s_curMgr->m_mapId = mapId;
 }
 
 // VERIFY: 1da078ed manual

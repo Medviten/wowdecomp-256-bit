@@ -4239,6 +4239,24 @@ uint32_t CMovement_C::CollideRequestMove(uint32_t time, uint32_t elapsed, C3Vect
         return elapsed;
     }
 
+    // Custom: seamless continents' invisible barrier; slide along it on the axis that stays inside
+    if (!this->m_transportGuid && SeamlessOceanBlocks(this->m_position, target)) {
+        C3Vector alongX(move.x, 0.0f, move.z);
+        C3Vector alongY(0.0f, move.y, move.z);
+        C3Vector toX(this->m_position.x + move.x, this->m_position.y, target.z);
+        C3Vector toY(this->m_position.x, this->m_position.y + move.y, target.z);
+
+        if (!SeamlessOceanBlocks(this->m_position, toX)) {
+            move = alongX;
+            target = toX;
+        } else if (!SeamlessOceanBlocks(this->m_position, toY)) {
+            move = alongY;
+            target = toY;
+        } else {
+            return elapsed;
+        }
+    }
+
     float vertical = this->CanCollideWhileFlying() ? move.z : 0.0f;
     float length = sqrt(move.y * move.y + move.x * move.x + vertical * vertical);
     float speed = length / (elapsed * 0.001f);
@@ -5612,6 +5630,29 @@ void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float fa
     MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ this->m_unit->GetCameraRelativeTo() });
     MovementUpdateWorld(*this->m_ownerGuid, world, preload);
     this->m_flags2 &= 0xE3FF;
+}
+
+// Custom: seamless continents, see Movement.h
+bool CMovement_C::SeamlessShift(float dx, float dy) {
+    if (this->m_transportGuid) {
+        return false;
+    }
+
+    // A server spline is in the old frame; the server sends the unit's next one in the new frame.
+    if (this->IsOnSpline()) {
+        this->RemoveSpline();
+    }
+
+    for (C3Vector* point : { &this->m_position, &this->m_anchorPos, &this->m_interpolationPos }) {
+        point->x += dx;
+        point->y += dy;
+    }
+
+    C3Vector world = this->GetPosition(this->m_position);
+    this->ValidateWorldPosition(world);
+    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ this->m_unit->GetCameraRelativeTo() });
+    MovementUpdateWorld(*this->m_ownerGuid, world, 0); // the terrain swap already streams the area in; no blocking
+    return true;
 }
 
 // VERIFY: 930c3840 manual

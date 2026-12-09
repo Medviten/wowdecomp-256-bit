@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "Map.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
 #if defined(_MSC_VER)
@@ -383,6 +384,27 @@ int32_t CMap::bPreload = 1;
 
 // STATIC: 0x00CE0494
 int32_t CMap::s_isStreamingMode;
+
+// Custom: seamless continents (Kalibro's seamless ocean), see Map.h
+bool CMap::s_softSwap;
+
+bool CMap::s_softSwapNoWait;
+
+bool CMap::s_softSwapAdopt;
+
+bool CMap::s_softSwapKeepAll = true;
+
+uint8_t CMap::s_softSwapKeep[4096];
+
+int32_t CMap::s_unionSibling = -1;
+
+int32_t CMap::s_unionContinent = -1;
+
+char CMap::s_unionDir[2][64];
+
+uint8_t CMap::s_unionSea[4096];
+
+uint32_t CMap::s_noBlockUntil;
 
 // STATIC: 0x00CE049C
 bool CMap::s_enableTriangleStrips;
@@ -2061,8 +2083,17 @@ void CMap::PreUpdateAreas(bool addToScene) {
     CMap::ProcessDetailDoodadUpdateList();
 
     int32_t waitForLoad = !(CMap::s_isStreamingMode || CMap::bPreload);
+
+    // Custom: for a few seconds after a seamless handoff, in-view tiles finish loading without blocking
+    if (CMap::s_noBlockUntil && OsGetAsyncTimeMs() < CMap::s_noBlockUntil) {
+        waitForLoad = 0;
+    }
+
     CMap::PurgeSwappedAreas(); // Custom: terrain swaps
     CMapBaseObjLink* link = CMap::s_unk_ADFBEC.Head();
+    // Custom: at most a few out-of-range areas are purged per update (~1-3 ms each), so a seamless frame change that
+    // keeps the old frame's areas frees them over several frames instead of in one
+    int32_t purged = 0;
 
     while (link) {
         CMapArea* area = static_cast<CMapArea*>(link->m_owner);
@@ -2073,9 +2104,10 @@ void CMap::PreUpdateAreas(bool addToScene) {
             entries[entryCount].m_dist = NTempest::DistanceSquared(area->m_bounds, pos);
             entries[entryCount].m_area = area;
             entryCount++;
-        } else if (!area->m_asyncObject || !area->m_asyncObject->m_isCurrent) {
+        } else if (purged < 3 && (!area->m_asyncObject || !area->m_asyncObject->m_isCurrent)) {
             CMap::FreeBaseObjLink(link);
             CMap::PurgeArea(area);
+            purged++;
         }
 
         link = next;
@@ -2367,7 +2399,8 @@ void CMap::PrepareUpdate(bool addToScene) {
     CMap::PrepareMapDoodadDefs();
     CMap::PrepareEntitys(addToScene);
 
-    if (!CMap::bPreload) {
+    // Custom: a streamed seamless handoff loads the rest over the next frames, like normal travel
+    if (!CMap::bPreload || CMap::s_softSwapNoWait) {
         return;
     }
 
@@ -2492,6 +2525,7 @@ void CMap::PrepareUpdate(bool addToScene) {
             }
         } while (remaining);
     }
+
 
     CMap::PreUpdateAreas(addToScene);
     CMap::PrepareMapObjDefs(addToScene);
@@ -3074,6 +3108,121 @@ void CMap::LoadWdt() {
     SFileCloseFile(file);
 }
 
+// Custom: the MPHD flags and MAIN has-tile flags of World\Maps\<dir>\<dir>.wdt.
+static bool ReadWdtTiles(const char* dir, uint8_t* tiles, uint32_t* headerFlags) {
+    char name[256];
+    SStrPrintf(name, sizeof(name), "World\\Maps\\%s\\%s.wdt", dir, dir);
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name, &file) || !file) {
+        return false;
+    }
+
+    std::vector<uint8_t> data(SFileGetFileSize(file, nullptr));
+    uint32_t read = 0;
+    bool ok = !data.empty() && SFileReadFile(file, data.data(), static_cast<uint32_t>(data.size()), &read, nullptr, 0);
+    SFileCloseFile(file);
+    bool header = false;
+    bool main = false;
+
+    for (size_t at = 0; ok && at + 8 <= read;) {
+        uint32_t tag;
+        uint32_t size;
+        memcpy(&tag, &data[at], 4);
+        memcpy(&size, &data[at + 4], 4);
+
+        if (tag == 0x4D504844 && at + 12 <= read) { // 'MPHD'
+            memcpy(headerFlags, &data[at + 8], 4);
+            header = true;
+        } else if (tag == 0x4D41494E && at + 8 + 4096 * 8 <= read) { // 'MAIN'
+            for (int32_t i = 0; i < 4096; i++) {
+                tiles[i] = data[at + 8 + i * 8] & 1;
+            }
+
+            main = true;
+        }
+
+        at += 8 + size;
+    }
+
+    return header && main;
+}
+
+// Custom: whether World\Maps\<sea>\<sea>.seamless names `continent` as its parent.
+static bool SeaOf(const char* sea, const char* continent) {
+    char name[256];
+    SStrPrintf(name, sizeof(name), "World\\Maps\\%s\\%s.seamless", sea, sea);
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name, &file) || !file) {
+        return false;
+    }
+
+    char text[128] = {};
+    uint32_t read = 0;
+    SFileReadFile(file, text, sizeof(text) - 1, &read, nullptr, 0);
+    SFileCloseFile(file);
+    text[read < sizeof(text) ? read : sizeof(text) - 1] = '\0';
+    char parent[64] = {};
+    return std::sscanf(text, "parent %63s", parent) == 1 && SStrCmpI(parent, continent, STORM_MAX_STR) == 0;
+}
+
+// Custom: seamless continents' frame union (Kalibro's seamless ocean) (see CMap::s_unionSibling). Runs right after LoadWdt.
+void CMap::LoadUnion() {
+    CMap::s_unionSibling = -1;
+    int32_t sibling = SeamlessOceanSibling(s_mapId);
+    MapRec* rec = sibling >= 0 ? g_mapDB.GetRecord(sibling) : nullptr;
+
+    if (!rec) {
+        return;
+    }
+
+    bool ownIsSea;
+
+    if (SeaOf(CMap::mapName, rec->m_directory)) {
+        ownIsSea = true;
+    } else if (SeaOf(rec->m_directory, CMap::mapName)) {
+        ownIsSea = false;
+    } else {
+        return;
+    }
+
+    static uint8_t s_other[4096];
+    uint32_t otherFlags = 0;
+
+    // Tiles are parsed with this map's header (alpha format, vertex colors): the sibling must match.
+    if (!ReadWdtTiles(rec->m_directory, s_other, &otherFlags) || otherFlags != CMap::header.m_flags) {
+        return;
+    }
+
+    SStrCopy(CMap::s_unionDir[ownIsSea ? 1 : 0], CMap::mapName, sizeof(CMap::s_unionDir[0]));
+    SStrCopy(CMap::s_unionDir[ownIsSea ? 0 : 1], rec->m_directory, sizeof(CMap::s_unionDir[0]));
+
+    for (int32_t i = 0; i < 4096; i++) {
+        CMap::s_unionSea[i] = ownIsSea ? (CMap::m_areaInfo[i].m_flags & 1) : s_other[i];
+        CMap::m_areaInfo[i].m_flags |= s_other[i];
+    }
+
+    CMap::s_unionSibling = sibling;
+    CMap::s_unionContinent = ownIsSea ? sibling : s_mapId;
+}
+
+// Custom: a same-frame seamless handoff inside the union. The loaded terrain already is the
+// destination's (same tile table and lighting), so only the map identity changes. False: no union with zoneID.
+bool CMap::SeamlessRetarget(const char* mapName, int32_t zoneID) {
+    if (!CMap::bActive || CMap::s_unionSibling != zoneID) {
+        return false;
+    }
+
+    CMap::s_unionSibling = s_mapId;
+    s_mapId = zoneID;
+    uint32_t length = SStrCopy(CMap::mapPath, "World\\Maps\\", STORM_MAX_STR);
+    SStrCopy(&CMap::mapPath[length], mapName, STORM_MAX_STR);
+    SStrCopy(CMap::mapName, mapName, STORM_MAX_STR);
+    SStrPrintf(CMap::wdtFilename, sizeof(CMap::wdtFilename), "%s\\%s.wdt", CMap::mapPath, CMap::mapName);
+    return true;
+}
+
 // VERIFY: 99e76495 manual
 // OFFSET: 0x007BFCE0
 void CMap::Load(const char* mapName, int32_t zoneID) {
@@ -3084,13 +3233,21 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
     SStrCopy(CMap::mapName, mapName, STORM_MAX_STR);
     SStrPrintf(CMap::wdtFilename, sizeof(CMap::wdtFilename), "%s\\%s.wdt", CMap::mapPath, CMap::mapName);
 
-    CMap::s_mapLight = CMap::CreateLight(1, 0);
-    CMap::s_mapLight->m_light.SetLightType(M2LIGHT_DIRECT);
-    CMap::EnableLight(CMap::s_mapLight);
+    // Custom: an adopting seamless handoff keeps the map light and every cache its kept tiles use
+    if (!CMap::s_softSwapAdopt) {
+        CMap::s_mapLight = CMap::CreateLight(1, 0);
+        CMap::s_mapLight->m_light.SetLightType(M2LIGHT_DIRECT);
+        CMap::EnableLight(CMap::s_mapLight);
+    }
+
     CMap::UpdateLight(CMap::s_mapLight);
-    CMap::PurgeMaps();
-    CMapObj::ClearCache(1);
-    CMap::ClearAllFootprints();
+
+    if (!CMap::s_softSwapAdopt) {
+        CMap::PurgeMaps();
+        CMapObj::ClearCache(1);
+        CMap::ClearAllFootprints();
+    }
+
 
     s_mapId = zoneID;
     // Custom: terrain swaps last only for the map they were set on; the server sends them again after a map change
@@ -3101,12 +3258,19 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
 
     int32_t streaming = SFile::IsStreamingMode();
     CMap::s_isStreamingMode = SFile::IsTrial() | streaming;
-    bool wait = CMap::s_isStreamingMode == 0;
+    bool wait = CMap::s_isStreamingMode == 0 && !CMap::s_softSwapNoWait; // Custom: seamless handoffs stream
 
     CMap::s_lowDetail.Load(CMap::mapPath, CMap::mapName);
     CMap::LoadWdt();
-    CMap::LoadTex();
-    DayNight::LoadMap(zoneID);
+    CMap::LoadUnion(); // Custom: seamless continents
+
+    // Custom: an adopting seamless handoff keeps the .tex blob the kept chunks point into
+    if (!CMap::s_softSwapAdopt) {
+        CMap::LoadTex();
+    }
+
+    // Custom: a continent and its sea map both light with the continent's Light.dbc entries
+    DayNight::LoadMap(CMap::s_unionSibling >= 0 ? CMap::s_unionContinent : zoneID);
     CMap::PrepareUpdate(false);
 
     if (wait) {
@@ -4244,6 +4408,12 @@ CTexture* CMap::LoadTexture(const char* fileName) {
 void CMap::LoadArea(CMapArea* area) {
     char fileName[256];
     SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->m_index.x, area->m_index.y);
+
+    // Custom: seamless continents' frame union, the tile comes from whichever directory has it
+    if (CMap::s_unionSibling >= 0) {
+        const char* dir = CMap::s_unionDir[CMap::s_unionSea[64 * area->m_index.y + area->m_index.x]];
+        SStrPrintf(fileName, sizeof(fileName), "World\\Maps\\%s\\%s_%d_%d.adt", dir, dir, area->m_index.x, area->m_index.y);
+    }
 
     // Custom: a tile of a swap map replaces the base map's while a terrain swap is set
     int32_t index = 64 * area->m_index.y + area->m_index.x;
@@ -6093,6 +6263,33 @@ void CMap::RenderFootprints() {
 // VERIFY: 331b297f manual
 // OFFSET: 0x007C3830
 void CMap::Unload() {
+    // Custom: an adopting seamless handoff keeps parsed areas, chunks, liquids, render buffers and defs for the next
+    // map, plus the map light and .tex blob the kept chunks point into; only DayNight is reloaded. Valid only for
+    // identical tiles.
+    if (CMap::s_softSwapAdopt) {
+
+        // Per-tile: drop areas the destination does not have byte-identical, the same way PreUpdateAreas drops
+        // out-of-range ones; the destination's own files stream into those slots afterwards.
+        for (CMapBaseObjLink* link = CMap::s_unk_ADFBEC.Head(); link;) {
+            CMapBaseObjLink* next = CMap::s_unk_ADFBEC.Next(link);
+            CMapArea* area = static_cast<CMapArea*>(link->m_owner);
+
+            if (!CMap::s_softSwapKeepAll && !CMap::s_softSwapKeep[64 * area->m_index.y + area->m_index.x]) {
+                CMap::FreeBaseObjLink(link);
+                CMap::PurgeArea(area);
+            }
+
+            link = next;
+        }
+
+        // The destination's WDL replaces this one; Load only fills the areas its file has, so without this the
+        // old map's horizon silhouettes stay wherever the new one has none (and the old WDL leaks).
+        CMap::s_lowDetail.Unload();
+        DayNight::UnloadMap();
+        CMap::bActive = 0;
+        return;
+    }
+
     CMap::PurgeMaps();
     CMap::s_lowDetail.Unload();
 
@@ -6131,13 +6328,22 @@ void CMap::Unload() {
 
     CMap::s_destructibleProxyList.Clear();
     CMapObj::ClearCache(1);
-    World::s_m2Scene->PurgeModelCache();
+
+    // Custom: a seamless handoff keeps the model and texture caches the next map uses again
+    if (!CMap::s_softSwap) {
+        World::s_m2Scene->PurgeModelCache();
+    }
+
     CMap::ClearAllFootprints();
     CDetailDoodad::FreeGxBufMat();
     CMapRenderChunk::Destroy();
     CMapObj::DestroyPools();
-    TextureGxCacheFlush();
-    g_theGxDevicePtr->DeviceEvictResources();
+
+    if (!CMap::s_softSwap) {
+        TextureGxCacheFlush();
+        g_theGxDevicePtr->DeviceEvictResources();
+    }
+
     DayNight::UnloadMap();
     CMap::DestroyLight(CMap::s_mapLight);
     CMap::FreeAllChunkLiquids();

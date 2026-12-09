@@ -291,6 +291,9 @@ class CMovement_C : public CMovementShared {
     int32_t InsertTurnToAngleStop(uint32_t time, float facing);
     int32_t InsertPitchToAngleStop(uint32_t time, float pitch);
     void Teleport(WOWGUID transport, const C3Vector& position, float facing, int32_t a4, int32_t needAck, uint8_t seat);
+    // Custom: seamless continents' sea <-> sea handoff. Moves the unit by (dx, dy) keeping its movement
+    // state (direction flags, speed, falling), unlike Teleport. False for a passenger: it rides its transport.
+    bool SeamlessShift(float dx, float dy);
     uint32_t RequestMove(uint32_t time, uint32_t elapsed, const C3Vector& move);
     int32_t PlotUnitSplineMovement(uint32_t time, uint32_t elapsed, C3Vector* position);
     void ApplyMovement(uint32_t time, uint32_t elapsed);

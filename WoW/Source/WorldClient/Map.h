@@ -164,6 +164,27 @@ class CMap {
     static uint32_t version;
     static int32_t bPreload;
     static int32_t s_isStreamingMode;
+    // Custom: seamless continents (Kalibro's seamless ocean, mod-seamless-ocean). A seamless handoff swaps the terrain
+    // to another map in place, with no loading screen: s_softSwap keeps the model and texture caches, s_softSwapNoWait
+    // streams the new tiles in over the next frames instead of waiting, and s_softSwapAdopt keeps the parsed areas,
+    // chunks, liquids and defs (the destination's tiles must be identical: all of them with s_softSwapKeepAll, else
+    // those s_softSwapKeep[64 * y + x] marks, from the sea map's .seamless manifest).
+    static bool s_softSwap;
+    static bool s_softSwapNoWait;
+    static bool s_softSwapAdopt;
+    static bool s_softSwapKeepAll;
+    static uint8_t s_softSwapKeep[4096];
+    // Custom: seamless continents' frame union. On a continent or its sea map (an oceanMaps pair whose sea .seamless
+    // manifest names the continent) the tile table is both WDTs: every tile the sea has is read from the sea's
+    // directory (byte copies of continent tiles, or ocean), the rest from the continent's. Both maps build the same
+    // table, so a handoff between them keeps the loaded terrain (SeamlessRetarget). s_unionSibling is the other map's
+    // ID, or -1 without a union. Both maps light with the continent's Light.dbc entries (s_unionContinent).
+    static int32_t s_unionSibling;
+    static int32_t s_unionContinent;
+    static char s_unionDir[2][64]; // [0] continent, [1] sea
+    static uint8_t s_unionSea[4096];
+    // Custom: until this OsGetAsyncTimeMs() time, PreUpdateAreas does not block on in-view tile reads
+    static uint32_t s_noBlockUntil;
     static bool s_enableTriangleStrips;
     static bool enableSpecular;
     static bool enablePixelShaders;
@@ -261,6 +282,8 @@ class CMap {
     static void Load(const char* mapName, int32_t zoneID);
     static void LoadTex();
     static void LoadWdt();
+    static void LoadUnion(); // Custom: seamless continents
+    static bool SeamlessRetarget(const char* mapName, int32_t zoneID); // Custom: seamless continents
     static CTexture* LoadTexture(const char* fileName);
     static int32_t SafeOpen(const char* fileName, SFileImpl** file);
     static int32_t SafeRead(const char* fileName, SFileImpl* file, void* buffer, uint32_t size);

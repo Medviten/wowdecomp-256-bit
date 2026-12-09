@@ -1,6 +1,7 @@
 #ifndef WOW_SOURCE_OBJECTMGRCLIENT_OBJECTMGRCLIENT_H
 #define WOW_SOURCE_OBJECTMGRCLIENT_OBJECTMGRCLIENT_H
 
+#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <windows.h>
@@ -75,6 +76,9 @@ int32_t ClntObjMgrIsValid(int32_t a1);
 void ClntObjMgrLinkInNewObject(CGObject_C* object);
 void ClntObjMgrLockObject(WOWGUID guid);
 void ClntObjMgrReenableObject(WOWGUID guid);
+uint32_t ClntObjMgrSeamlessRemoveObjects(const std::vector<uint64_t>& keep);
+uint32_t ClntObjMgrSeamlessDropStaleKept();
+void ClntObjMgrSetMapID(uint32_t mapId);
 CGObject_C* ClntObjMgrObjectPtr(WOWGUID guid, TypeMask mask, const char* fileName, int32_t lineNumber);
 void ClntObjMgrSetMovementGlobals(CMovementGlobals* globals);
 void ClntObjMgrSetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t fieldOffset, uint32_t fieldSize, MIRRORHANDLERFUNC function, void* param, HANDLER_PRIORITY priority, int32_t alwaysFire);
