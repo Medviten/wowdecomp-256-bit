@@ -1320,18 +1320,19 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* path, uint32_t size
 
         SStrPrintf(path, size, s_minimapTileFormat, dir, tile[0], tile[1]);
 
-        if (MINIMAPMD5NAME* name = s_md5Names.Ptr(path)) {
-            SStrPrintf(path, size, "%s\\%s", s_minimapTexturePath, name->m_md5Name);
-            return 1;
-        }
-
-        // Custom: a tile md5translate.trs doesn't list loads from its plain name, Textures\Minimap\<map>\mapX_YY.blp
-        // (later clients' layout), so maps added by patches (the Wandering Isle) need no edit of the shared trs
+        // Custom: a tile with a plain name, Textures\Minimap\<map>\mapX_YY.blp (later clients' layout), loads from it
+        // before md5translate.trs: maps added by patches (the Wandering Isle) need no edit of the shared trs, and
+        // tiles moved onto a map (F-162's Harandar on the Eastern Kingdoms) replace the ones the trs lists
         char plain[260];
         SStrPrintf(plain, sizeof(plain), "%s\\%s", s_minimapTexturePath, path);
 
         if (SFile::FileExistsInArchives(plain)) {
             SStrCopy(path, plain, size);
+            return 1;
+        }
+
+        if (MINIMAPMD5NAME* name = s_md5Names.Ptr(path)) {
+            SStrPrintf(path, size, "%s\\%s", s_minimapTexturePath, name->m_md5Name);
             return 1;
         }
     }
