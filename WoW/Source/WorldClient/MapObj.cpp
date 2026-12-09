@@ -897,7 +897,10 @@ void CMapObj::AddInteriorPortalView(SMOPortal* portal, SMOPortalRef* ref, SPorta
     uint32_t clippedCount = 0;
     ext->m_flags |= this->TransformAndClipVerts((flags >> 4) & 1, &this->m_portalVertexList[portal->m_startVertex], portal->m_count, offset, clipped, clippedCount);
 
-    if (clippedCount > 2) {
+    // Custom: views keep pointers into s_portalVerts, so it must not reallocate mid-frame. Retail WMOs (Kul Tiras's
+    // Tol Dagor) passed the 1024 reserved; the regrowth left dst and the earlier views pointing at freed memory (heap
+    // corruption, the game quit silently). A portal that doesn't fit is now skipped, as if closed.
+    if (clippedCount > 2 && s_portalVerts.m_count + clippedCount <= s_portalVerts.m_alloc) {
         CPortalView view;
         CWorldScene::CalcScreenRectFromVerts(view.m_rect, clipped, clippedCount);
         C3Vector* dst = &s_portalVerts.m_data[s_portalVerts.m_count];
@@ -2184,7 +2187,8 @@ void CMapObj::Initialize() {
     CWorldScene::s_curMapObjDef = nullptr;
     s_stampedMapObjDef = nullptr;
     s_portalExtCount = 2048;
-    s_portalVerts.Reserve(1024, 0);
+    // Custom: 1024 -> 65536 vertices (768 KB): it must not regrow mid-frame, see AddInteriorPortalView
+    s_portalVerts.Reserve(65536, 0);
     s_portalVerts.m_chunk = 1024;
 
     CMapObj::s_classicShaders[0] = CShaderEffectManager::GetEffect("MapObjDiffuse");
