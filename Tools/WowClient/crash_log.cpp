@@ -2,6 +2,7 @@
 #include <dbghelp.h>
 #include <crtdbg.h>
 #include <intrin.h>
+#include <csignal>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -9,6 +10,7 @@
 static char s_logPath[MAX_PATH];
 static HANDLE s_console = INVALID_HANDLE_VALUE;
 static HANDLE s_logFile = INVALID_HANDLE_VALUE;
+static int s_notes; // EXCEPTION lines written, capped
 
 static void LogLine(const char* text) {
     fputs(text, stderr);
@@ -38,11 +40,15 @@ static void ModuleOffset(void* address, char* out, size_t size) {
     }
 }
 
-static void LogStack(CONTEXT* context) {
+// symbols false: module offsets only, for callers under the loader lock (dbghelp may load DLLs)
+static void LogStack(CONTEXT* context, bool symbols = true) {
 #if defined(_M_X64)
     HANDLE process = GetCurrentProcess();
-    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
-    SymInitialize(process, nullptr, TRUE);
+
+    if (symbols) {
+        SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
+        SymInitialize(process, nullptr, TRUE);
+    }
 
     CONTEXT frame = *context;
 
@@ -62,7 +68,7 @@ static void LogStack(CONTEXT* context) {
 
         char line[1024];
 
-        if (SymFromAddr(process, frame.Rip, &displacement, symbol)) {
+        if (symbols && SymFromAddr(process, frame.Rip, &displacement, symbol)) {
             if (SymGetLineFromAddr64(process, frame.Rip, &lineDisplacement, &source)) {
                 _snprintf_s(line, sizeof(line), _TRUNCATE, "  #%02d %s %s+0x%llX (%s:%lu)\n", depth, where, symbol->Name, static_cast<unsigned long long>(displacement), source.FileName, source.LineNumber);
             } else {
@@ -107,10 +113,45 @@ static LONG CALLBACK FirstChanceHandler(EXCEPTION_POINTERS* info) {
 
         LogLine(line);
         LogStack(info->ContextRecord);
+    } else if ((code == 0xE06D7363 || (code & 0xF0000000) == 0xC0000000) && s_notes < 20) {
+        // C++ exceptions (0xE06D7363) and other error codes: often handled, but an uncaught one ends in abort()
+        s_notes++;
+        char where[MAX_PATH + 32];
+        ModuleOffset(info->ExceptionRecord->ExceptionAddress, where, sizeof(where));
+        char line[512];
+        _snprintf_s(line, sizeof(line), _TRUNCATE, "EXCEPTION 0x%08lX at %s (first chance, may be handled)\n", code, where);
+        LogLine(line);
+        LogStack(info->ContextRecord);
     }
 
     return EXCEPTION_CONTINUE_SEARCH;
 }
+
+// abort() (std::terminate, an uncaught C++ exception, a pure call) exits with code 3 and no report, see
+// _set_abort_behavior below
+static void AbortHandler(int) {
+    LogLine("ABORT\n");
+    CONTEXT context;
+    RtlCaptureContext(&context);
+    LogStack(&context);
+}
+
+// Runs on the thread that called ExitProcess (normal quits too), so its stack names the caller.
+// TerminateProcess skips it.
+static void NTAPI ExitTlsCallback(PVOID, DWORD reason, PVOID reserved) {
+    if (reason == DLL_PROCESS_DETACH && reserved) {
+        LogLine("EXIT (process exit; stack offsets only)\n");
+        CONTEXT context;
+        RtlCaptureContext(&context);
+        LogStack(&context, false);
+    }
+}
+
+#pragma comment(linker, "/INCLUDE:_tls_used")
+#pragma comment(linker, "/INCLUDE:s_exitTlsCallback")
+#pragma const_seg(".CRT$XLB")
+extern "C" const PIMAGE_TLS_CALLBACK s_exitTlsCallback = ExitTlsCallback;
+#pragma const_seg()
 
 static int CrtReportHook(int type, char* message, int* returnValue) {
     char line[4096];
@@ -147,6 +188,7 @@ static struct CrashLogInit {
 
         AddVectoredExceptionHandler(1, FirstChanceHandler);
         _CrtSetReportHook(CrtReportHook);
+        signal(SIGABRT, AbortHandler);
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     }

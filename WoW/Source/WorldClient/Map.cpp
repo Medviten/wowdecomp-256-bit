@@ -31,6 +31,7 @@
 #include "Engine/Source/ShaderEffect/ShaderEffect.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "Engine/Source/Storm/H/stpl.h"
+#include "WoW/Source/Client.h"
 #include "Engine/Source/Tempest/C2Vector.h"
 #include "Engine/Source/Tempest/C33Matrix.h"
 #include "Engine/Source/Tempest/C34Matrix.h"
@@ -2994,8 +2995,14 @@ void CMap::LoadWdt() {
     SFileImpl* file = nullptr;
     SFileOpenFile(CMap::wdtFilename, &file);
 
+    // Custom: a map whose optional patch is off (an extra continent reached by a seamless handoff, portal or
+    // teleport) loads as an empty map instead of quitting the game: no tiles, no global WMO
     if (!file) {
-        SErrDisplayAppFatal("CMap::LoadWdt() failed %s\n", CMap::wdtFilename);
+        ClientTransferLog("CMap::LoadWdt: no %s (patch off?), loading an empty map", CMap::wdtFilename);
+        CMap::version = 0;
+        memset(&CMap::header, 0, sizeof(CMap::header));
+        memset(CMap::m_areaInfo, 0, sizeof(CMap::m_areaInfo));
+        return;
     }
 
     SIffChunk iffChunk;
