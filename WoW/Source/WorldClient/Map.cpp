@@ -2766,14 +2766,19 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
 // OFFSET: 0x007BEF40
 CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, SMODoodadDef* doodadDef, char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet) {
     HASHKEY_DWORD hashKey = { key };
-    CMapDoodadDef* mapDoodadDef = CMap::doodadDefHash.Ptr(doodadRef, hashKey);
+    // Custom: hash by doodadRef mixed with the WMO instance's key, not doodadRef alone. Every copy of a WMO has
+    // doodads 0..n, so a map repeating the same WMOs hundreds of times (Kul Tiras's docks) piled them into the same
+    // buckets: each lookup walked hundreds of entries, every frame (1 fps). The key (never 0, ADT doodads use 0)
+    // still tells entries apart, so the mix changes only the bucket.
+    uint32_t hashval = doodadRef ^ (key * 0x9E3779B1u);
+    CMapDoodadDef* mapDoodadDef = CMap::doodadDefHash.Ptr(hashval, hashKey);
 
     if (mapDoodadDef) {
         return mapDoodadDef;
     }
 
     mapDoodadDef = CMap::AllocDoodadDef();
-    CMap::doodadDefHash.Insert(mapDoodadDef, doodadRef, hashKey);
+    CMap::doodadDefHash.Insert(mapDoodadDef, hashval, hashKey);
     CMap::doodadDefList.LinkToTail(mapDoodadDef);
 
     mapDoodadDef->m_position = doodadDef->m_position;
