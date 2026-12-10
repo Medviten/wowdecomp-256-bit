@@ -34,6 +34,8 @@ class CWorldParam {
     // Custom: farClipLimit (view distance cap, 0 = stock) and disableFog
     static CVar* cvar_farClipLimit;
     static CVar* cvar_disableFog;
+    // Custom: wmoCullScale, hides small WMOs at a distance (see CWorldScene::CullMapObjDefGroups)
+    static CVar* cvar_wmoCullScale;
     // Custom: grass wind (see CDetailDoodad wind)
     static CVar* cvar_grassWind;
     static CVar* cvar_grassWindStrength;

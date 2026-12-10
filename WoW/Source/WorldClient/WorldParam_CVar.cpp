@@ -92,6 +92,8 @@ CVar* CWorldParam::cvar_farClipOverride;
 // Custom: view distance cap and fog toggle
 CVar* CWorldParam::cvar_farClipLimit;
 CVar* CWorldParam::cvar_disableFog;
+// Custom: small-WMO distance cull
+CVar* CWorldParam::cvar_wmoCullScale;
 
 // Custom: grass wind
 CVar* CWorldParam::cvar_grassWind;
@@ -707,6 +709,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_grassWindSpeed = CVar::Register("grassWindSpeed", "Grass wind wave speed (1 = default)", 1, "1.0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_grassWindDirection = CVar::Register("grassWindDirection", "Grass wind heading in degrees", 1, "45", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_grassParting = CVar::Register("grassParting", "Grass bends away from your character (needs grassWind)", 1, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_wmoCullScale = CVar::Register("wmoCullScale", "Hide a WMO farther than this many times its radius, at least 400 yards (0 = off)", 1, "60", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_disableFog = CVar::Register("disableFog", "Push distance fog past the horizon (not underwater)", 1, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_bakedShadowMaps = CVar::Register("bakedShadowMaps", "Map ids drawn without real-time exterior shadows (baked terrain shadows only)", 1, "860 1", CWorldParam::BakedShadowMapsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::BakedShadowMapsCallback(CWorldParam::cvar_bakedShadowMaps, nullptr, CWorldParam::cvar_bakedShadowMaps->m_stringValue.m_str, nullptr);

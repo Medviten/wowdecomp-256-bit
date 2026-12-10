@@ -4091,6 +4091,22 @@ void CWorldScene::CullMapObjDefGroups(CSortEntry* entry, CRect* rect, uint32_t i
 
         CMapObjDef* mapObjDef = static_cast<CMapObjDef*>(group->m_parentLinkList.Head()->m_ref);
 
+        // Custom: wmoCullScale. Stock draws every WMO out to the far clip; retail maps build towns from thousands of
+        // small WMOs (Boralus: 1,571 on one tile), which at a long view distance ran at ~1 fps. The whole WMO is
+        // measured, not the group, so a large building never loses parts.
+        float cullScale = CWorldParam::cvar_wmoCullScale ? CWorldParam::cvar_wmoCullScale->m_floatValue : 0.0f;
+
+        if (cullScale > 0.0f) {
+            const CAaSphere& sphere = mapObjDef->m_sphere;
+            const C4Plane& plane = CWorldScene::camPlane;
+            float depth = plane.n.x * sphere.c.x + plane.n.y * sphere.c.y + plane.n.z * sphere.c.z + plane.d - sphere.r;
+
+            if (depth > 400.0f && depth > sphere.r * cullScale) {
+                group = next;
+                continue;
+            }
+        }
+
         if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(group->m_bbox) && !CWorldOcclusion::QueryVolumes(&group->m_sphere) && !CWorldOcclusion::QueryBuffer(&group->m_bbox, 0)) {
             mapObjDef->CullMapObjDefGroupFromExterior(group, rect, 0);
             CWorldScene::AddDoodadDefs(&group->m_doodadDefLinkList, index);
