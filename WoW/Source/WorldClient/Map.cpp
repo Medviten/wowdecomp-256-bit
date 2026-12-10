@@ -3161,7 +3161,8 @@ static bool ReadWdtTiles(const char* dir, uint8_t* tiles, uint32_t* headerFlags)
     return header && main;
 }
 
-// Custom: whether World\Maps\<sea>\<sea>.seamless names `continent` as its parent.
+// Custom: whether World\Maps\<sea>\<sea>.seamless names `continent` as its parent (the rest of the line: the Broken
+// Isles' directory is "Troll Raid").
 static bool SeaOf(const char* sea, const char* continent) {
     char name[256];
     SStrPrintf(name, sizeof(name), "World\\Maps\\%s\\%s.seamless", sea, sea);
@@ -3177,7 +3178,7 @@ static bool SeaOf(const char* sea, const char* continent) {
     SFileCloseFile(file);
     text[read < sizeof(text) ? read : sizeof(text) - 1] = '\0';
     char parent[64] = {};
-    return std::sscanf(text, "parent %63s", parent) == 1 && SStrCmpI(parent, continent, STORM_MAX_STR) == 0;
+    return std::sscanf(text, "parent %63[^\r\n]", parent) == 1 && SStrCmpI(parent, continent, STORM_MAX_STR) == 0;
 }
 
 // Custom: seamless continents' frame union (Kalibro's seamless ocean) (see CMap::s_unionSibling). Runs right after LoadWdt.

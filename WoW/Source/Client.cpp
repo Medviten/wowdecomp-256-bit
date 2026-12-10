@@ -998,7 +998,7 @@ static bool ReadSeamlessManifest(const char* dir, const char* parent, uint8_t* k
 
     char manifestParent[64] = {};
 
-    if (!ok || read != size || std::sscanf(text.c_str(), "parent %63s", manifestParent) != 1
+    if (!ok || read != size || std::sscanf(text.c_str(), "parent %63[^\r\n]", manifestParent) != 1
         || SStrCmpI(manifestParent, parent, STORM_MAX_STR) != 0) {
         return false;
     }
