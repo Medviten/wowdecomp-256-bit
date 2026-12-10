@@ -4973,7 +4973,8 @@ void CWorldScene::RenderHorizon() {
             if (mapObj->IsGroupLoaded(i)) {
                 CMapObjGroup* group = mapObj->GetGroup(i, 0);
 
-                if (group->m_flags & 0x8) {
+                // Custom: the arrays hold 256 and were written past without a check (retail maps' many WMOs)
+                if ((group->m_flags & 0x8) && count < 256) {
                     groups[count] = group;
                     matrices[count] = &def->m_mat;
                     count++;

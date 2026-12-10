@@ -1,5 +1,6 @@
 #include "MapObj.h"
 #include <cstdlib>
+#include <vector>
 #include <malloc.h>
 #include <new>
 #include "Engine/Source/Gx/CGxVertexPC.h"
@@ -4091,14 +4092,19 @@ static int32_t CompareMapObjDistance(const void* a, const void* b) {
 // VERIFY: 43651b8e manual
 // OFFSET: 0x007D9810
 void CMapObj::ProcessAsyncLoadQueue() {
-    void** pending = static_cast<void**>(alloca(0x1000));
-    uint32_t count = 0;
+    // Custom: a growable list instead of 512 slots on the stack, written past without a check: retail maps load
+    // more WMO groups at once than that (Kul Tiras's docks). Reused per thread.
+    thread_local std::vector<void*> s_pending;
+    s_pending.clear();
 
     for (CMapObjGroup* group = CMapObj::s_loadedGroups.Head(); group; group = CMapObj::s_loadedGroups.Next(group)) {
         if (group->m_asyncObjPtr) {
-            pending[count++] = group;
+            s_pending.push_back(group);
         }
     }
+
+    void** pending = s_pending.data();
+    uint32_t count = static_cast<uint32_t>(s_pending.size());
 
     if (count) {
         qsort(pending, count, sizeof(void*), CompareGroupDistance);

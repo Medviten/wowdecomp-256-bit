@@ -8,6 +8,7 @@
 #endif
 #include <cstring>
 #include <cmath>
+#include <vector>
 #include "Engine/Source/Base/Handle.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
 #include "Engine/Source/Base/RCString.h"
@@ -5297,8 +5298,10 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
     CAaBox box;
     box.b = C3Vector(0.0f, 0.0f, 0.0f);
     box.t = C3Vector(0.0f, 0.0f, 0.0f);
-    MapObjIntersectCandidate* candidates = static_cast<MapObjIntersectCandidate*>(alloca(sizeof(MapObjIntersectCandidate) * 500));
-    uint32_t candidateCount = 0;
+    // Custom: a growable list instead of 500 slots on the stack, written past without a check: a hit-test ray
+    // through Kul Tiras's docks crosses more WMO groups than that (crash in mouse-over hit testing). Reused per thread.
+    thread_local std::vector<MapObjIntersectCandidate> s_candidates;
+    s_candidates.clear();
 
     for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.m_fulllist.Next(def)) {
         if (defIgnoreFlags & def->m_flags) {
@@ -5320,7 +5323,8 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
                 continue;
             }
 
-            MapObjIntersectCandidate& candidate = candidates[candidateCount++];
+            s_candidates.emplace_back();
+            MapObjIntersectCandidate& candidate = s_candidates.back();
             candidate.def = def;
             candidate.group = group;
             C3Vector localStart = *start * def->m_invMat;
@@ -5338,6 +5342,8 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
         }
     }
 
+    MapObjIntersectCandidate* candidates = s_candidates.data();
+    uint32_t candidateCount = static_cast<uint32_t>(s_candidates.size());
     qsort(candidates, candidateCount, sizeof(MapObjIntersectCandidate), CompareIntersectCandidates);
     uint32_t ignoreFlags = CMapObj::CreateWmoIgnoreFlags(flags);
     float bestT = *distance;
