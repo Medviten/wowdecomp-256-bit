@@ -58,6 +58,18 @@ static CAsyncQueue* s_asyncQueues[3];
 // STATIC: 0x00B4A218
 static uint32_t s_threadSleep;
 
+// Custom: in play (no loading screen, no file wait), files read in the background are finished for at most
+// s_frameBudgetMs a frame (asyncFrameBudget, 0 = the original: up to asyncHandlerTimeout) and the rest wait, in
+// order, for the next frame, so a crowd or a new zone streaming in doesn't freeze one frame for 10+ ms
+static uint32_t s_frameBudgetMs;
+static int32_t s_inFileWait;
+static bool s_loadingScreen;
+
+// Custom: readers wake as soon as a file is queued, and a thread waiting for files as soon as one is read, instead of
+// polling with OsSleep(1), which lasts a whole timer tick (up to ~16 ms) unless the timer resolution was raised
+static SEvent s_readerWorkEvent(0, 0);
+static SEvent s_fileReadEvent(0, 0);
+
 namespace AsyncFileRead {
     // STATIC: 0x00B4A21C
     SEvent s_shutdownEvent(1, 0);
@@ -147,6 +159,11 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param) {
         s_progressCount--;
 
         if (OsGetAsyncTimeMs() - start > s_handlerTimeout) {
+            break;
+        }
+
+        // Custom: the in-play limit (see s_frameBudgetMs)
+        if (s_frameBudgetMs && !s_inFileWait && !s_loadingScreen && OsGetAsyncTimeMs() - start >= s_frameBudgetMs) {
             break;
         }
     }
@@ -295,6 +312,7 @@ void AsyncFileReadWait(CAsyncObject* object) {
     }
 
     g_queueLock.Leave();
+    s_readerWorkEvent.Set(); // Custom: wake a reader for it
 
     if (SFile::IsStreamingMode()) {
         SFile::SetFilePriority(object->m_file, 1, 0);
@@ -308,6 +326,8 @@ void AsyncFileReadWait(CAsyncObject* object) {
         s_ingameStartCallback();
     }
 
+    s_inFileWait++; // Custom: no per-frame limit while the game waits for a file
+
     do {
         if (s_ingameProgressCallback) {
             s_ingameProgressCallback(0.0f, 0);
@@ -319,9 +339,10 @@ void AsyncFileReadWait(CAsyncObject* object) {
             break;
         }
 
-        OsSleep(1);
+        s_fileReadEvent.Wait(1); // Custom: was OsSleep(1), see s_fileReadEvent
     } while (true);
 
+    s_inFileWait--;
     s_waiting--;
 }
 
@@ -433,7 +454,13 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
             object->m_queue = nullptr;
             object->m_isCurrent = 1;
             thread->m_currentObject = object;
+            // Custom: more files queued, so wake another reader (asyncReaders) to read the next one alongside
+            bool moreWork = queue->m_readList.Head() || queue->m_staleList.Head();
             g_queueLock.Leave();
+
+            if (moreWork) {
+                s_readerWorkEvent.Set();
+            }
 
             for (int32_t retries = 10; retries; ) {
                 if (SFile::IsStreamingMode() && object->m_file->m_type) {
@@ -459,6 +486,7 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
             object->m_isCurrent = 0;
             object->m_isRead = 1;
             g_queueLock.Leave();
+            s_fileReadEvent.Set(); // Custom: wake a thread waiting for it
 
             if (s_threadSleep && ++count == s_threadSleep) {
                 OsSleep(1);
@@ -467,7 +495,7 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
         }
 
         g_queueLock.Leave();
-        OsSleep(1);
+        s_readerWorkEvent.Wait(1); // Custom: was OsSleep(1), see s_readerWorkEvent
     }
 
     return 0;
@@ -559,6 +587,7 @@ void AsyncFileReadObject(CAsyncObject* object, int32_t urgent) {
     }
 
     g_queueLock.Leave();
+    s_readerWorkEvent.Set(); // Custom: wake a reader for it
 
     if (SFile::IsStreamingMode()) {
         SFile::SetFilePriority(object->m_file, 0, 0);
@@ -652,6 +681,7 @@ void AsyncFileReadWaitAll() {
     }
 
     s_progressCount = total;
+    s_inFileWait++; // Custom: no per-frame limit while the game waits for files
 
     while (AsyncFileReadIsReading()) {
         AsyncFileReadPollHandler(nullptr, nullptr);
@@ -672,9 +702,31 @@ void AsyncFileReadWaitAll() {
             s_asyncProgressCallback(progress, s_asyncProgressCallbackParams);
         }
 
-        OsSleep(1);
+        s_fileReadEvent.Wait(1); // Custom: was OsSleep(1), see s_fileReadEvent
     }
 
+    s_inFileWait--;
     s_asyncProgressCallback = nullptr;
     DebugLog("AsyncFileReadWaitAll() Leave\n");
+}
+
+// Custom: see s_frameBudgetMs
+void AsyncFileReadSetFrameBudget(uint32_t milliseconds) {
+    s_frameBudgetMs = milliseconds;
+}
+
+// Custom: while a loading screen is up, files are finished without the per-frame limit
+void AsyncFileReadSetLoadingScreen(bool shown) {
+    s_loadingScreen = shown;
+}
+
+// Custom: extra reader threads on the disk queue (asyncReaders), so files are read and unpacked side by side instead
+// of one after another; the archives lock their own reads (IOLockUnit), as the main thread already reads alongside
+// the original single reader
+void AsyncFileReadAddReaders(uint32_t count) {
+    static const char* s_names[] = { "Disk Queue 2", "Disk Queue 3", "Disk Queue 4", "Disk Queue 5", "Disk Queue 6", "Disk Queue 7", "Disk Queue 8" };
+
+    for (uint32_t i = 0; i < count && i < sizeof(s_names) / sizeof(s_names[0]); i++) {
+        AsyncFileReadCreateThread(s_asyncQueues[0], s_names[i]);
+    }
 }

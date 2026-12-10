@@ -2137,6 +2137,18 @@ void CMap::PreUpdateAreas(bool addToScene) {
     CiRect rect;
     memset(&rect, 0, sizeof(rect));
 
+    // Custom: on arrival somewhere new (a teleport, a boat or zeppelin) the loop below asked for one tile, waited for
+    // it, then asked for the next: about 20 tiles one after another, all in one frozen frame. Asking for every missing
+    // tile first, nearest first (the same order), lets the readers work through them while the main thread waits for
+    // the first; the loop below then finds them already asked for
+    if (waitForLoad) {
+        for (int32_t i = 0; i < entryCount; i++) {
+            if (!entries[i].m_area->m_fileBuffer) {
+                CMap::LoadArea(entries[i].m_area);
+            }
+        }
+    }
+
     for (int32_t i = 0; i < entryCount; i++) {
         CMapArea* area = entries[i].m_area;
 

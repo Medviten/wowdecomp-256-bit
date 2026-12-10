@@ -48,6 +48,10 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param);
 void AsyncFileReadSetProgressCallback(void (*callback)(float, void*), void* param);
 uint32_t STORMAPI AsyncFileReadThread(void* param);
 void AsyncFileReadUnloadPostList();
+// Custom: per-frame limit on finishing files in play, the loading screen exemption, and extra disk readers (AsyncFile.cpp)
+void AsyncFileReadSetFrameBudget(uint32_t milliseconds);
+void AsyncFileReadSetLoadingScreen(bool shown);
+void AsyncFileReadAddReaders(uint32_t count);
 void AsyncFileReadWait(CAsyncObject* object);
 void AsyncFileReadWaitAll();
 void DefaultAsyncObjectCleanupCallback(CAsyncObject* object);

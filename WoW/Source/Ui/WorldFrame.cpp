@@ -1839,9 +1839,57 @@ int32_t CGWorldFrame::ObjectEnumProc(void* param, uint32_t flags, uint64_t guid,
     return 1;
 }
 
+// Custom: the world pick under the mouse (highlight, cursor shape) traces models triangle by triangle, 0.2-0.5 ms a
+// frame in a crowd. While the mouse stays still, the last pick is used again for up to 1/worldPickRate s. A mouse
+// move, aiming a spell or the mouse coming back over the world picks anew, and a click makes its own pick
+// (SetupDefaultAction), so a click never acts on an older result.
+namespace {
+    struct WorldPickCache {
+        bool m_valid = false;
+        bool m_usedLastFrame = false;
+        C2Vector m_point = { 0.0f, 0.0f };
+        uint32_t m_time = 0;
+        int32_t m_kind = -1;
+        HITTESTRESULT m_hit;
+
+        // Once a frame: a pick not used the frame before is forgotten
+        void NewFrame() {
+            if (!this->m_usedLastFrame) {
+                this->m_valid = false;
+            }
+
+            this->m_usedLastFrame = false;
+        }
+
+        bool Reusable(const C2Vector& point) {
+            static CVar* s_rate = CVar::Lookup("worldPickRate");
+            this->m_usedLastFrame = true;
+            int32_t rate = s_rate ? s_rate->m_intValue : 0;
+
+            if (!this->m_valid || rate <= 0 || Spell_C_IsTargeting() || point.x != this->m_point.x || point.y != this->m_point.y) {
+                return false;
+            }
+
+            return OsGetAsyncTimeMs() - this->m_time < static_cast<uint32_t>(1000 / (rate > 1000 ? 1000 : rate));
+        }
+
+        void Store(const C2Vector& point, int32_t kind, const HITTESTRESULT& hit) {
+            this->m_valid = true;
+            this->m_usedLastFrame = true;
+            this->m_point = point;
+            this->m_time = OsGetAsyncTimeMs();
+            this->m_kind = kind;
+            this->m_hit = hit;
+        }
+    };
+
+    WorldPickCache s_worldPick;
+}
+
 // VERIFY: 5ab100e2 manual
 // OFFSET: 0x004FA040
 void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
+    s_worldPick.NewFrame(); // Custom: see WorldPickCache
     this->CSimpleFrame::OnLayerUpdate(elapsedSec);
     CGChatBubbleFrame::OnWorldLayerUpdate();
 
@@ -1866,10 +1914,16 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
         }
 
         if (CGNamePlateFrame::GetNamePlateFocus()) {
+            s_worldPick.m_valid = false; // Custom: see WorldPickCache
             kind = 2;
             hit.m_guid = CGNamePlateFrame::GetNamePlateFocus()->m_guid;
+        } else if (s_worldPick.Reusable(ddc)) {
+            // Custom: the mouse hasn't moved and the last pick is recent enough (see WorldPickCache)
+            kind = s_worldPick.m_kind;
+            hit = s_worldPick.m_hit;
         } else {
             kind = this->HitTestPoint(ddc.x, ddc.y, 1, &hit);
+            s_worldPick.Store(ddc, kind, hit); // Custom: see WorldPickCache
         }
     } else if (focus && (focus->m_layoutFlags & 0x10000)) {
         lua_State* L = FrameScript_GetContext();

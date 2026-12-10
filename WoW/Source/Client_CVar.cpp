@@ -600,6 +600,14 @@ static bool AsyncFileReadHandlerTimeoutCallback(CVar* var, const char* oldValue,
     return static_cast<uint32_t>(SStrToInt(value) - 20) <= 230;
 }
 
+// Custom: asyncFrameBudget applies at once (see AsyncFileReadRegisterCVars)
+static bool AsyncFrameBudgetCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    int32_t milliseconds = SStrToInt(value);
+    AsyncFileReadSetFrameBudget(milliseconds > 0 ? milliseconds : 0);
+
+    return true;
+}
+
 // VERIFY: aabf0f07 manual
 // OFFSET: 0x00403200
 bool TimingMethodCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
@@ -911,6 +919,13 @@ void AsyncFileReadRegisterCVars() {
     s_cvAsyncThreadSleep = CVar::Register("asyncThreadSleep", "Engine option: Async read thread sleep", 1, "0", AsyncFileReadThreadSleepCallback, CATEGORY_DEBUG, false, nullptr, false);
     s_cvAsyncHandlerTimeout = CVar::Register("asyncHandlerTimeout", "Engine option: Async read main thread timeout", 1, "100", AsyncFileReadHandlerTimeoutCallback, CATEGORY_DEBUG, false, nullptr, false);
     AsyncFileReadInitialize(s_cvAsyncThreadSleep->m_intValue, s_cvAsyncHandlerTimeout->m_intValue);
+
+    // Custom: asyncFrameBudget limits the time a frame in play spends finishing loaded files (0 = the original), and
+    // asyncReaders sets how many threads read files from disk (1 = the original; restart to apply). See AsyncFile.cpp.
+    CVar* frameBudget = CVar::Register("asyncFrameBudget", "Most milliseconds a frame in play spends finishing loaded files; the rest wait for the next frame (0: no limit)", 0, "3", AsyncFrameBudgetCallback, CATEGORY_DEBUG, false, nullptr, false);
+    AsyncFileReadSetFrameBudget(frameBudget->m_intValue > 0 ? frameBudget->m_intValue : 0);
+    CVar* readers = CVar::Register("asyncReaders", "Threads reading files from disk, 1 to 8 (restart to apply)", 0, "3", nullptr, CATEGORY_DEBUG, false, nullptr, false);
+    AsyncFileReadAddReaders(readers->m_intValue > 1 ? (readers->m_intValue > 8 ? 7 : readers->m_intValue - 1) : 0);
 }
 
 // VERIFY: 8ac33977 auto

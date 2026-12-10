@@ -13,6 +13,7 @@
 #include "Engine/Source/Gxu/Gxu.h"
 #include "Engine/Source/Os/TimeManager.h"
 #include "Engine/Source/Scrn/Scrn.h"
+#include "Engine/Source/Services/AsyncFile.h"
 #include "Engine/Source/Services/TextBlock.h"
 #include "Engine/Source/SoundEngine/SoundEngine.h"
 #include "Engine/Source/Tempest/C3Spline_CatmullRom.h"
@@ -642,6 +643,8 @@ static void UpdateProgressBar(int32_t force) {
 // VERIFY: 805d84ce manual
 // OFFSET: 0x0040A990
 static void InitializeProgressBar(bool loadingWorld) {
+    AsyncFileReadSetLoadingScreen(true); // Custom: finish loaded files without the in-play per-frame limit
+
     if (s_loadingScreenLayer) {
         ScrnLayerSetFlags(s_loadingScreenLayer, ScrnLayerGetFlags(s_loadingScreenLayer) & ~0x1u);
     }
@@ -816,6 +819,8 @@ static void ClearDynamicData() {
 // VERIFY: 2116833b manual
 // OFFSET: 0x00409550
 void LoadingScreenDisable() {
+    AsyncFileReadSetLoadingScreen(false); // Custom: see InitializeProgressBar
+
     if (s_loadingScreenLayer) {
         HandleClose(reinterpret_cast<HOBJECT>(s_loadingScreenLayer));
     }

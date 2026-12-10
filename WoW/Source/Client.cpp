@@ -2055,6 +2055,8 @@ bool InitializeGlobal() {
     CVar::Register("druidFormPreview", "Show the druid form preview in character creation", 0, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     // Custom: the macro icon picker also lists every SpellIcon.dbc icon (see CGUIMacros::LoadIcons); 0 is stock
     CVar::Register("macroSpellIcons", "List every SpellIcon.dbc icon in the macro icon picker, not only the Ability_ and Spell_ icons", 0, "0", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
+    // Custom: how often a second the world under a still mouse is picked again (see CGWorldFrame::OnLayerUpdate); 0 is stock
+    CVar::Register("worldPickRate", "Times a second the world under a still mouse is picked again (0: every frame)", 0, "60", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
 
     if (SFile::IsTrial()) {
         StartupReport(firstRun);
