@@ -1683,6 +1683,41 @@ uint32_t ClntObjMgrSeamlessDropStaleKept() {
     return static_cast<uint32_t>(leaving.size());
 }
 
+// Custom: a seamless relocate that changes coordinate frame (sea <-> sea). Every object the client has when the
+// handoff arrives, but the player, its items and `keep` (the travellers, shifted along), is in the old frame: left
+// alone it would sit at its old coordinates in the new one (stray NPCs, invisible collision walls), since the
+// server does not always send them out of range. Objects created after this are the new map's and stay.
+static std::vector<uint64_t> s_seamlessOldFrame;
+
+void ClntObjMgrSeamlessMarkOldFrame(const std::vector<uint64_t>& keep) {
+    WOWGUID player = ClntObjMgrGetActivePlayer();
+    s_seamlessOldFrame.clear();
+
+    for (CGObject_C* object = s_curMgr->m_objects.m_fulllist.Head(); object;
+         object = s_curMgr->m_objects.m_fulllist.Next(object)) {
+        uint64_t guid = object->m_obj->m_guid.m_guid;
+
+        if (guid != player.m_guid && !(object->m_obj->m_type & TYPEMASK_ITEM)
+            && std::find(keep.begin(), keep.end(), guid) == keep.end()) {
+            s_seamlessOldFrame.push_back(guid);
+        }
+    }
+}
+
+uint32_t ClntObjMgrSeamlessDropOldFrame() {
+    std::vector<CGObject_C*> leaving;
+
+    for (uint64_t guid : s_seamlessOldFrame) {
+        if (CGObject_C* object = s_curMgr->m_objects.Ptr(static_cast<uint32_t>(guid), CHashKeyGUID(guid))) {
+            leaving.push_back(object);
+        }
+    }
+
+    s_seamlessOldFrame.clear();
+    SeamlessTakeOutOfRange(leaving);
+    return static_cast<uint32_t>(leaving.size());
+}
+
 // Custom: seamless map handoff
 void ClntObjMgrSetMapID(uint32_t mapId) {
     s_curMgr->m_mapId = mapId;

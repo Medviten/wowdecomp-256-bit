@@ -78,6 +78,8 @@ void ClntObjMgrLockObject(WOWGUID guid);
 void ClntObjMgrReenableObject(WOWGUID guid);
 uint32_t ClntObjMgrSeamlessRemoveObjects(const std::vector<uint64_t>& keep);
 uint32_t ClntObjMgrSeamlessDropStaleKept();
+void ClntObjMgrSeamlessMarkOldFrame(const std::vector<uint64_t>& keep);
+uint32_t ClntObjMgrSeamlessDropOldFrame();
 void ClntObjMgrSetMapID(uint32_t mapId);
 CGObject_C* ClntObjMgrObjectPtr(WOWGUID guid, TypeMask mask, const char* fileName, int32_t lineNumber);
 void ClntObjMgrSetMovementGlobals(CMovementGlobals* globals);

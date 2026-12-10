@@ -3181,6 +3181,14 @@ static bool SeaOf(const char* sea, const char* continent) {
     return std::sscanf(text, "parent %63[^\r\n]", parent) == 1 && SStrCmpI(parent, continent, STORM_MAX_STR) == 0;
 }
 
+// Custom: one line per union attempt in Logs\SoftSwap.log (why a sea map has no continent tiles)
+static void UnionLog(int32_t mapId, int32_t sibling, const char* result) {
+    if (FILE* log = fopen("Logs\\SoftSwap.log", "a")) {
+        fprintf(log, "union %d (%s) <-> %d: %s\n", mapId, CMap::mapName, sibling, result);
+        fclose(log);
+    }
+}
+
 // Custom: seamless continents' frame union (Kalibro's seamless ocean) (see CMap::s_unionSibling). Runs right after LoadWdt.
 void CMap::LoadUnion() {
     CMap::s_unionSibling = -1;
@@ -3188,6 +3196,10 @@ void CMap::LoadUnion() {
     MapRec* rec = sibling >= 0 ? g_mapDB.GetRecord(sibling) : nullptr;
 
     if (!rec) {
+        if (sibling >= 0) {
+            UnionLog(s_mapId, sibling, "no Map.dbc row for the sibling");
+        }
+
         return;
     }
 
@@ -3198,6 +3210,7 @@ void CMap::LoadUnion() {
     } else if (SeaOf(rec->m_directory, CMap::mapName)) {
         ownIsSea = false;
     } else {
+        UnionLog(s_mapId, sibling, "neither .seamless names the other as parent");
         return;
     }
 
@@ -3206,6 +3219,9 @@ void CMap::LoadUnion() {
 
     // Tiles are parsed with this map's header (alpha format, vertex colors): the sibling must match.
     if (!ReadWdtTiles(rec->m_directory, s_other, &otherFlags) || otherFlags != CMap::header.m_flags) {
+        char why[96];
+        SStrPrintf(why, sizeof(why), "sibling WDT unreadable or its flags %u differ from %u", otherFlags, CMap::header.m_flags);
+        UnionLog(s_mapId, sibling, why);
         return;
     }
 
@@ -3219,6 +3235,7 @@ void CMap::LoadUnion() {
 
     CMap::s_unionSibling = sibling;
     CMap::s_unionContinent = ownIsSea ? sibling : s_mapId;
+    UnionLog(s_mapId, sibling, ownIsSea ? "ok (this is the sea)" : "ok (this is the continent)");
 }
 
 // Custom: a same-frame seamless handoff inside the union. The loaded terrain already is the

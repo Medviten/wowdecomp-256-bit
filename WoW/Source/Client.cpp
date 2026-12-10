@@ -1134,8 +1134,10 @@ static int32_t SeamlessRelocate(const void* data, void* param) {
         SoftSwapRun(map, at, true, true, "relocate+shift");
         s_softSwapFrameChange = false;
         uint32_t shifted = SeamlessShiftTravellers(player, s_relocateDx, s_relocateDy);
+        uint32_t dropped = ClntObjMgrSeamlessDropOldFrame();
         char line[128];
-        SStrPrintf(line, sizeof(line), "  shifted %u units by %.1f %.1f", shifted, s_relocateDx, s_relocateDy);
+        SStrPrintf(line, sizeof(line), "  shifted %u units by %.1f %.1f, dropped %u old-frame objects", shifted,
+            s_relocateDx, s_relocateDy, dropped);
         SoftSwapLog(line);
     } else if (map && CMap::SeamlessRetarget(map->m_directory, static_cast<int32_t>(mapId))) {
         // Frame union: the loaded terrain already is the destination's; only the map identity changes
@@ -1182,6 +1184,11 @@ static int32_t Packet_SMSG_SEAMLESS_TRANSFER(void* param, NETMESSAGE msgId, uint
     if (mode == 2) {
         // Relocate: the server already moved us (no NEW_WORLD or ack follows); swap terrain outside packet dispatch.
         // Objects created before that runs are already in the new frame, so only the listed travellers shift.
+        // Everything else the client has now is in the old frame and goes when the swap runs.
+        if (dx != 0.0f || dy != 0.0f) {
+            ClntObjMgrSeamlessMarkOldFrame(s_seamlessKeep);
+        }
+
         s_relocateKeep.swap(s_seamlessKeep);
         s_seamlessKeep.clear();
         s_relocateDx = dx;
