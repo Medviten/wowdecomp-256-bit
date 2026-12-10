@@ -277,10 +277,20 @@ static void BuildContinentZones(WorldMapContinentInfo* continent, WorldMapAreaRe
     }
 }
 
-// Custom: the terrain swaps changed (SMSG_SET_PHASE_SHIFT): rebuild the zone lists and show the player's zone
+// Custom: the terrain swaps changed (SMSG_SET_PHASE_SHIFT): rebuild the zone lists and show the same map again. The
+// server sends the swaps after every seamless handoff (WHE F-164), so jumping to the player's zone here reset an open
+// world map at each seam; the zone is found again by its id, as the rebuilt list may order it elsewhere.
 void CGWorldMap::RefreshPhaseMaps() {
     if (!s_numPhaseMaps) {
         return;
+    }
+
+    int32_t shownContinent = CGWorldMap::m_currentContinent;
+    int32_t shownZoneID = 0;
+
+    if (shownContinent >= 0 && CGWorldMap::m_currentOrphanZone == -1 && CGWorldMap::m_currentZone >= 0 &&
+        static_cast<uint32_t>(CGWorldMap::m_currentZone) < CGWorldMap::m_continents.m_data[shownContinent].m_zones.Count()) {
+        shownZoneID = CGWorldMap::m_continents.m_data[shownContinent].m_zones.m_data[CGWorldMap::m_currentZone];
     }
 
     for (uint32_t i = 0; i < CGWorldMap::m_continents.Count(); i++) {
@@ -292,7 +302,22 @@ void CGWorldMap::RefreshPhaseMaps() {
         }
     }
 
-    CGWorldMap::SetMapToCurrentZone(0);
+    if (!shownZoneID) {
+        CGWorldMap::RefreshCurrentMap();
+        return;
+    }
+
+    WorldMapContinentInfo* continent = &CGWorldMap::m_continents.m_data[shownContinent];
+    int32_t zone = -1;
+
+    for (uint32_t i = 0; i < continent->m_zones.Count(); i++) {
+        if (continent->m_zones.m_data[i] == shownZoneID) {
+            zone = static_cast<int32_t>(i);
+            break;
+        }
+    }
+
+    CGWorldMap::SetMap(shownContinent, zone, -1);
 }
 
 // OFFSET: 0x00547EB0
