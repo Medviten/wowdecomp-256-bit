@@ -927,7 +927,10 @@ void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
 
         if (continent == static_cast<uint32_t>(-1)) {
             if (!debug) {
-                CGWorldMap::SetMap(-2, -1, -1);
+                // Custom: an open-world map without a world map of its own (the seamless sea maps, WHE F-164) shows
+                // the Azeroth map instead of the cosmic one; instances keep stock's cosmic map
+                MapRec* current = g_mapDB.GetRecord(CGPlayer_C::GetNewContinentID());
+                CGWorldMap::SetMap(current && current->m_instanceType == 0 ? -1 : -2, -1, -1);
                 return;
             }
 

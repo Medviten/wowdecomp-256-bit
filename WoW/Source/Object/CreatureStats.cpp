@@ -81,6 +81,13 @@ void CreatureStats::Unpack(CDataStore* msg) {
     msg->Get(this->m_type);
     msg->Get(this->m_family);
     msg->Get(this->m_rank);
+
+    // Custom: ranks above 5 (MoP's 6 "minus" mobs from SkyFire's Pandaria creatures, WHE F-133) indexed past the
+    // tooltip's and UnitClassification's token tables, so hovering such a mob crashed; they count as normal
+    if (this->m_rank > 5) {
+        this->m_rank = 0;
+    }
+
     msg->Get(this->m_killCredit[0]);
     msg->Get(this->m_killCredit[1]);
     msg->Get(this->m_displayId[0]);
