@@ -1311,7 +1311,10 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* path, uint32_t size
     // Custom: a tile a terrain swap replaces shows the swap map's minimap (F-152), or the map's own if the swap map
     // has none for it
     const char* swapDir = CMap::GetTerrainSwapDir(tile[0], tile[1]);
-    const char* dirs[2] = { swapDir ? swapDir : map->m_directory, swapDir ? map->m_directory : nullptr };
+    // Custom: a seamless sea map (WHE F-164) shares its continent's grid (frame union), so it uses the continent's images
+    const bool unionSea = CMap::s_unionSibling >= 0 && !SStrCmpI(map->m_directory, CMap::s_unionDir[1], STORM_MAX_STR);
+    const char* dirs[3] = { swapDir ? swapDir : map->m_directory, swapDir ? map->m_directory : nullptr, nullptr };
+    dirs[swapDir ? 2 : 1] = unionSea ? CMap::s_unionDir[0] : nullptr;
 
     for (const char* dir : dirs) {
         if (!dir) {
@@ -1333,6 +1336,20 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* path, uint32_t size
 
         if (MINIMAPMD5NAME* name = s_md5Names.Ptr(path)) {
             SStrPrintf(path, size, "%s\\%s", s_minimapTexturePath, name->m_md5Name);
+            return 1;
+        }
+    }
+
+    // Custom: a sea map's tiles without an image of their own (generated ocean, WHE F-164) show its ocean.blp, also from
+    // the continent of a frame union, instead of the texture the slot last held
+    const char* seaDirs[2] = { map->m_directory, CMap::s_unionSibling >= 0 ? CMap::s_unionDir[1] : nullptr };
+
+    for (const char* dir : seaDirs) {
+        char ocean[260];
+        SStrPrintf(ocean, sizeof(ocean), "%s\\%s\\ocean.blp", s_minimapTexturePath, dir ? dir : "");
+
+        if (dir && SFile::FileExistsInArchives(ocean)) {
+            SStrCopy(path, ocean, size);
             return 1;
         }
     }
