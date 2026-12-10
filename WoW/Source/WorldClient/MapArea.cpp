@@ -319,6 +319,17 @@ void CMapArea::ProcessIffChunks() {
 
     if (this->m_header->m_flags & 0x1) {
         this->m_flyingBbox = reinterpret_cast<int16_t*>(&reinterpret_cast<SIffChunk*>(header + this->m_header->m_mfbo)->m_data);
+
+        // Custom: a flight box whose ceiling (first 3 x 3 heights) is not above its floor (next 3 x 3) anywhere is
+        // broken: Open Azeroth's Northrend filler tiles pinch both to ~205 along a line, converted Kul Tiras tiles put
+        // the ceiling under the floor, and the client made invisible walls of them (WHE F-164's seas copy such tiles).
+        // Such a tile has no flight limits.
+        for (int32_t i = 0; i < 9; i++) {
+            if (this->m_flyingBbox[i] <= this->m_flyingBbox[9 + i]) {
+                this->m_flyingBbox = nullptr;
+                break;
+            }
+        }
     }
 
     if (this->m_header->m_mh2o && reinterpret_cast<SIffChunk*>(header + this->m_header->m_mh2o)->m_size) {
