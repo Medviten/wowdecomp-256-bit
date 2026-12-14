@@ -2089,6 +2089,8 @@ void CGlueMgr::EnterWorld() {
     char indexString[32];
     SStrPrintf(indexString, sizeof(indexString), "%d", CCharacterSelection::s_selectionIndex);
     g_lastCharacterIndexVar->Set(indexString, true, false, false, true);
+    // Custom: and by GUID for this realm
+    CCharacterSelection::SaveLastCharacter(CGlueMgr::m_characterInfo->m_guid.m_guid);
 
     ClientServices::SetAccountName(CGlueMgr::m_accountName);
     ClientServices::SetCharacterInfo(CGlueMgr::m_characterInfo);

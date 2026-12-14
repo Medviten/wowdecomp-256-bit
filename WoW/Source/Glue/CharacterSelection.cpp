@@ -667,6 +667,7 @@ void CCharacterSelection::ShowCharacter() {
 // kept per realm in WTF\CharacterOrder.wtf as lines of "<realm>\t<guid> <guid> ...". 3.3.5 has no packet to store
 // the order on the server, so it stays on this machine.
 static const char s_characterOrderFile[] = "WTF\\CharacterOrder.wtf";
+static const char s_lastCharacterFile[] = "WTF\\LastCharacter.wtf";
 
 static const char* GetCharacterOrderRealm() {
     REALM_INFO* realm = ClientServices::GetSelectedRealm();
@@ -676,6 +677,44 @@ static const char* GetCharacterOrderRealm() {
 static bool IsCharacterOrderLine(const std::string& line, const char* realm, size_t& tab) {
     tab = line.find('\t');
     return tab != std::string::npos && line.compare(0, tab, realm) == 0;
+}
+
+// Custom: the text after "<realm>\t" on the realm's line of a per-realm file, or "" without one
+static std::string ReadRealmLine(const char* path, const char* realm) {
+    std::ifstream file(path);
+    std::string line;
+    size_t tab;
+
+    while (std::getline(file, line)) {
+        if (IsCharacterOrderLine(line, realm, tab)) {
+            return line.substr(tab + 1);
+        }
+    }
+
+    return std::string();
+}
+
+// Custom: replaces the realm's line of a per-realm file, keeping the other realms' lines
+static void WriteRealmLine(const char* path, const char* realm, const std::string& value) {
+    std::string contents;
+
+    {
+        std::ifstream file(path);
+        std::string line;
+        size_t tab;
+
+        while (std::getline(file, line)) {
+            if (!line.empty() && !IsCharacterOrderLine(line, realm, tab)) {
+                contents += line + '\n';
+            }
+        }
+    }
+
+    contents += realm;
+    contents += '\t';
+    contents += value;
+    contents += '\n';
+    std::ofstream(path, std::ios::trunc) << contents;
 }
 
 // Custom: sorts the freshly enumerated list into the saved order; characters not in it (new ones) follow in server order
@@ -688,21 +727,11 @@ static void ApplyCharacterOrder() {
     }
 
     std::vector<uint64_t> order;
-    std::ifstream file(s_characterOrderFile);
-    std::string line;
-    size_t tab;
+    std::istringstream guids(ReadRealmLine(s_characterOrderFile, realm));
+    uint64_t guid;
 
-    while (std::getline(file, line)) {
-        if (IsCharacterOrderLine(line, realm, tab)) {
-            std::istringstream guids(line.substr(tab + 1));
-            uint64_t guid;
-
-            while (guids >> guid) {
-                order.push_back(guid);
-            }
-
-            break;
-        }
+    while (guids >> guid) {
+        order.push_back(guid);
     }
 
     if (order.empty()) {
@@ -739,31 +768,44 @@ void CCharacterSelection::SaveCharacterOrder() {
         return;
     }
 
-    std::string contents;
+    std::string guids;
 
-    {
-        std::ifstream file(s_characterOrderFile);
-        std::string line;
-        size_t tab;
+    for (uint32_t i = 0; i < CCharacterSelection::s_characterList.Count(); i++) {
+        guids += std::to_string(CCharacterSelection::s_characterList[i].m_characterInfo.m_guid.m_guid);
+        guids += ' ';
+    }
 
-        while (std::getline(file, line)) {
-            if (!line.empty() && !IsCharacterOrderLine(line, realm, tab)) {
-                contents += line + '\n';
-            }
+    WriteRealmLine(s_characterOrderFile, realm, guids);
+}
+
+// Custom: remembers the character entering the world for the selected realm, so the realm's character list opens on
+// it (lastCharacterIndex is one list position for every realm)
+void CCharacterSelection::SaveLastCharacter(uint64_t guid) {
+    const char* realm = GetCharacterOrderRealm();
+
+    if (realm) {
+        WriteRealmLine(s_lastCharacterFile, realm, std::to_string(guid));
+    }
+}
+
+// Custom: the list index of the realm's last character (see SaveLastCharacter), or -1
+static int32_t FindLastCharacter() {
+    const char* realm = GetCharacterOrderRealm();
+
+    if (!realm) {
+        return -1;
+    }
+
+    std::string line = ReadRealmLine(s_lastCharacterFile, realm);
+    uint64_t guid = line.empty() ? 0 : std::strtoull(line.c_str(), nullptr, 10);
+
+    for (uint32_t i = 0; guid && i < CCharacterSelection::s_characterList.Count(); i++) {
+        if (CCharacterSelection::s_characterList[i].m_characterInfo.m_guid.m_guid == guid) {
+            return static_cast<int32_t>(i);
         }
     }
 
-    contents += realm;
-    contents += '\t';
-
-    for (uint32_t i = 0; i < CCharacterSelection::s_characterList.Count(); i++) {
-        contents += std::to_string(CCharacterSelection::s_characterList[i].m_characterInfo.m_guid.m_guid);
-        contents += ' ';
-    }
-
-    contents += '\n';
-
-    std::ofstream(s_characterOrderFile, std::ios::trunc) << contents;
+    return -1;
 }
 
 // Custom: swaps two entries, models included, keeping the selection on the same character
@@ -851,6 +893,13 @@ void CCharacterSelection::UpdateCharacterList() {
 
         if (index >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count())) {
             index = 0;
+        }
+
+        // Custom: the realm's last played character wins over lastCharacterIndex
+        int32_t last = FindLastCharacter();
+
+        if (last >= 0) {
+            index = last;
         }
 
         CCharacterSelection::s_selectionIndex = index;

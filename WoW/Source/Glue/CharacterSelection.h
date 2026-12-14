@@ -36,6 +36,7 @@ class CCharacterSelection {
     static void SetBackgroundModel(const char* modelName);
     // Custom: character select order set with the move up/down arrows (see the definitions)
     static void SaveCharacterOrder();
+    static void SaveLastCharacter(uint64_t guid);
     static void SwapCharacters(int32_t first, int32_t second);
     static void ShowCharacter();
     static void Shutdown();
