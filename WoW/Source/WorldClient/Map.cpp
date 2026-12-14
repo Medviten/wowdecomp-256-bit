@@ -4446,16 +4446,84 @@ CTexture* CMap::LoadTexture(const char* fileName) {
     return texture;
 }
 
+// Custom: the ocean tile that stands in for a seamless sea's missing tiles: the "template <file>" line of
+// World\Maps\<dir>\<dir>.seamless (WHE F-164's seamless_seas.py writes it and ships no generated ocean tiles). Cached
+// per directory, as every tile load asks.
+static bool SeamlessTemplate(const char* dir, char* out, size_t size) {
+    struct Entry {
+        char m_dir[64];
+        char m_template[256];
+    };
+    static Entry s_cache[32];
+    static uint32_t s_next;
+
+    for (Entry& entry : s_cache) {
+        if (entry.m_dir[0] && SStrCmpI(entry.m_dir, dir, STORM_MAX_STR) == 0) {
+            SStrCopy(out, entry.m_template, size);
+            return out[0] != '\0';
+        }
+    }
+
+    Entry& entry = s_cache[s_next++ % 32];
+    SStrCopy(entry.m_dir, dir, sizeof(entry.m_dir));
+    entry.m_template[0] = '\0';
+
+    char name[256];
+    SStrPrintf(name, sizeof(name), "World\\Maps\\%s\\%s.seamless", dir, dir);
+    SFileImpl* file = nullptr;
+
+    if (SFileOpenFile(name, &file) && file) {
+        char text[1024] = {};
+        uint32_t read = 0;
+        SFileReadFile(file, text, sizeof(text) - 1, &read, nullptr, 0);
+        SFileCloseFile(file);
+        text[read < sizeof(text) ? read : sizeof(text) - 1] = '\0';
+
+        for (const char* line = text; line; line = strchr(line, '\n')) {
+            line += *line == '\n';
+
+            if (std::sscanf(line, "template %255[^\r\n]", entry.m_template) == 1) {
+                break;
+            }
+        }
+    }
+
+    SStrCopy(out, entry.m_template, size);
+    return out[0] != '\0';
+}
+
+static bool FileExists(const char* name) {
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name, &file) || !file) {
+        return false;
+    }
+
+    SFileCloseFile(file);
+    return true;
+}
+
 // VERIFY: fedf0bee auto
 // OFFSET: 0x007D9A20
 void CMap::LoadArea(CMapArea* area) {
     char fileName[256];
     SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->m_index.x, area->m_index.y);
+    const char* dir = CMap::mapName;
 
     // Custom: seamless continents' frame union, the tile comes from whichever directory has it
     if (CMap::s_unionSibling >= 0) {
-        const char* dir = CMap::s_unionDir[CMap::s_unionSea[64 * area->m_index.y + area->m_index.x]];
+        dir = CMap::s_unionDir[CMap::s_unionSea[64 * area->m_index.y + area->m_index.x]];
         SStrPrintf(fileName, sizeof(fileName), "World\\Maps\\%s\\%s_%d_%d.adt", dir, dir, area->m_index.x, area->m_index.y);
+    }
+
+    // Custom: a seamless sea's open-ocean tile isn't shipped: its WDT lists it, its .seamless names the ocean tile to
+    // load in its place, and AsyncCallback moves that tile's chunks here
+    area->m_seamlessTemplate = 0;
+    char templateName[256];
+
+    if (!FileExists(fileName) && SeamlessTemplate(dir, templateName, sizeof(templateName))) {
+        SStrCopy(fileName, templateName, sizeof(fileName));
+        area->m_seamlessTemplate = 1;
     }
 
     // Custom: a tile of a swap map replaces the base map's while a terrain swap is set
@@ -4465,6 +4533,7 @@ void CMap::LoadArea(CMapArea* area) {
 
     if (TerrainSwap* swap = swapMapID ? TerrainSwapByMap(swapMapID) : nullptr) {
         SStrPrintf(fileName, sizeof(fileName), "World\\Maps\\%s\\%s_%d_%d.adt", swap->m_dir, swap->m_dir, area->m_index.x, area->m_index.y);
+        area->m_seamlessTemplate = 0;
     }
 
     area->Load(fileName);

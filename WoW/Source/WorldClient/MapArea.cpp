@@ -355,6 +355,20 @@ void CMapArea::AsyncCallback(void* param) {
     CMapArea* area = static_cast<CMapArea*>(param);
 
     area->ProcessIffChunks();
+
+    // Custom: a seamless sea's tile read from its template ocean tile: the chunk positions (MCNK +0x68) are the only
+    // absolute x/y in a terrain-only ADT, so moving them makes the template this tile (seamless_seas.py's reindex)
+    if (area->m_seamlessTemplate) {
+        constexpr float kTile = 1600.0f / 3.0f;
+        constexpr float kChunk = kTile / 16.0f;
+
+        for (int32_t i = 0; i < 256; i++) {
+            SMChunk* chunk = reinterpret_cast<SMChunk*>(static_cast<uint8_t*>(area->m_fileBuffer) + area->m_chunkInfo[i].m_offset + 8);
+            chunk->m_position.x = (32 - area->m_index.y) * kTile - chunk->m_index.y * kChunk;
+            chunk->m_position.y = (32 - area->m_index.x) * kTile - chunk->m_index.x * kChunk;
+        }
+    }
+
     AsyncFileReadDestroyObject(area->m_asyncObject);
     area->m_asyncObject = nullptr;
     area->m_file = nullptr;
@@ -373,7 +387,7 @@ CMapArea::CMapArea() {
     memset(this->m_mapChunks, 0, sizeof(this->m_mapChunks));
     this->m_fileBuffer = nullptr;
     this->m_fileSize = 0;
-    this->unused_008C = 0;
+    this->m_seamlessTemplate = 0;
     this->m_doodadDef = nullptr;
     this->m_mapObjDef = nullptr;
     this->m_chunkInfo = nullptr;
@@ -617,7 +631,7 @@ CMapArea::~CMapArea() {
         CMapArea::FreeAsyncLoadBuffer(this->m_fileBuffer, this->m_fileSize);
     }
 
-    this->unused_008C = 0;
+    this->m_seamlessTemplate = 0;
     this->m_doodadDef = nullptr;
     this->m_mapObjDef = nullptr;
     this->m_chunkInfo = nullptr;
