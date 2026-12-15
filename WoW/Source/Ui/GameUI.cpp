@@ -6790,6 +6790,7 @@ int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, C
 
                 CMap::SetTerrainSwaps(swapMapIDs, baseMapIDs, count);
                 CGWorldMap::RefreshPhaseMaps();
+                MinimapTerrainSwapsChanged();
             }
 
             return 1;

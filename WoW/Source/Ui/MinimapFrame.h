@@ -242,5 +242,7 @@ extern CTexture* s_iconTexture;
 void MinimapSetZoom(uint32_t zoom);
 // Custom: re-applies the saved zoom CVars after the per-character config cache loads.
 void MinimapRestoreSavedZoom();
+// Custom: reloads the minimap tiles after the terrain swaps changed.
+void MinimapTerrainSwapsChanged();
 
 #endif

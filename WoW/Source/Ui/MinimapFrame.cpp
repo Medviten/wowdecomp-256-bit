@@ -323,6 +323,8 @@ static float s_indoorTexScale = 0.33333334f;
 
 // STATIC: 0x00D3922C
 static uint32_t s_updateFlags;
+// Custom: the terrain swaps changed (MinimapTerrainSwapsChanged): reload all tiles, as on a map change
+static bool s_swapReload;
 
 // STATIC: 0x00D39330
 static char s_mapObjName[260];
@@ -1423,7 +1425,7 @@ static void SetupTextureHandles(const int32_t* tile, int32_t reset, MINIMAPTILE*
 // VERIFY: db65bbd1 manual
 // OFFSET: 0x007F5930
 static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* position, C2Vector* center, float* scale, MINIMAPTILE* tiles) {
-    int32_t mapChanged = mapId != s_mapId;
+    int32_t mapChanged = mapId != s_mapId || s_swapReload; // Custom: s_swapReload
     s_playerPosition = *position;
     s_mapId = mapId;
     UpdatePointsOfInterest();
@@ -1457,6 +1459,7 @@ static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* position, C2
 
     if ((s_updateFlags & 1) || s_tileMinX != baseTile[0] || s_tileMinY != baseTile[1] || s_tileMaxX != endX || s_tileMaxY != endY) {
         SetupTextureHandles(baseTile, mapChanged, tiles);
+        s_swapReload = false;
         s_tileMinX = baseTile[0];
         s_tileMinY = baseTile[1];
         s_tileMaxX = endX;
@@ -3677,6 +3680,13 @@ void MinimapSetZoom(uint32_t zoom) {
         s_updateFlags |= 0x1;
         (indoors ? g_minimapInsideZoomCVar : g_minimapZoomCVar)->Set(*current, true, false, false, true);
     }
+}
+
+// Custom: a terrain swap change (SMSG_SET_PHASE_SHIFT, F-152) changes which minimap images the swapped tiles show
+// (MinimapBuildSource), so the loaded ones are read again
+void MinimapTerrainSwapsChanged() {
+    s_swapReload = true;
+    s_updateFlags |= 0x1;
 }
 
 // Custom: the zoom CVars are per-character (config-cache.wtf), which the server's account data can deliver after
