@@ -118,10 +118,17 @@ static uint32_t s_terrainSwapCount;
 static uint32_t s_terrainSwapLoaded[4096]; // the swap map the loaded area of this tile came from, 0: the base map's
 static bool s_terrainSwapDirty;
 
+// Custom: whether a swap set for this map applies to the loaded terrain. A seamless continent and its sea map share one
+// tile frame (CMap::s_unionSibling), so a swap set for either applies: the server resends them for the new map around a
+// seamless handoff, before or after the client's retarget, and the terrain must not drop in between (WHE F-161 at Balor).
+static bool TerrainSwapBaseLoaded(int32_t baseMapID) {
+    return baseMapID == s_mapId || (CMap::s_unionSibling >= 0 && baseMapID == CMap::s_unionSibling);
+}
+
 // Custom: the swap map whose tile replaces this tile of the current map, 0 for none
 static uint32_t TerrainSwapFor(int32_t index) {
     for (uint32_t i = 0; i < s_terrainSwapCount; i++) {
-        if (s_terrainSwaps[i].m_baseMapID == s_mapId && s_terrainSwaps[i].m_tiles[index]) {
+        if (TerrainSwapBaseLoaded(s_terrainSwaps[i].m_baseMapID) && s_terrainSwaps[i].m_tiles[index]) {
             return s_terrainSwaps[i].m_mapID;
         }
     }
@@ -136,7 +143,7 @@ const char* CMap::GetTerrainSwapDir(int32_t tileX, int32_t tileY) {
     }
 
     for (uint32_t i = 0; i < s_terrainSwapCount; i++) {
-        if (s_terrainSwaps[i].m_baseMapID == s_mapId && s_terrainSwaps[i].m_tiles[64 * tileY + tileX]) {
+        if (TerrainSwapBaseLoaded(s_terrainSwaps[i].m_baseMapID) && s_terrainSwaps[i].m_tiles[64 * tileY + tileX]) {
             return s_terrainSwaps[i].m_dir;
         }
     }
