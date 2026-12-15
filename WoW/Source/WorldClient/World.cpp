@@ -3888,9 +3888,9 @@ void CWorldScene::CullDoodadsExterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->m_owner);
 
         if (doodadDef->m_fadeLevel < fadeLevel) {
-            if (CMap::header.m_flags & 0x8) {
-                return;
-            }
+            // Custom: the original returned here when the WDT has flag 0x8 (doodad refs sorted by size, largest
+            // first), dropping every doodad after the first faded one. Converted tiles (Turtle, retail) often keep
+            // that flag without the order, so planks/crates vanished by distance and angle; skip just this one.
         } else if (doodadDef->m_model && (doodadDef->m_flags & MAPOBJ_FLAG_PREPARED)) {
             if (doodadDef->m_cullPassStamp != CWorldScene::s_cullPassStamp) {
                 doodadDef->m_cullPassStamp = CWorldScene::s_cullPassStamp;
