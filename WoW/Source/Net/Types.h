@@ -1323,6 +1323,12 @@ enum NETMESSAGE {
     SMSG_RETAIL_LOOK = 0x524,           // guid(8) + CharacterRetailLook payload: a player in view's retail look
     CMSG_RETAIL_FORM_LOOK = 0x525,      // Two Forms commit: guid(8), revision(4), active form(1), both looks
     SMSG_RETAIL_FORM_LOOK_ACK = 0x526,  // guid(8), revision(4), result(4)
+    // Archaeology (WHE F-150, azerothcore-wotlk-256-bit's Skills/Archaeology.h), see Ui/Archaeology.h
+    SMSG_RESEARCH_STATE = 0x527,        // projects(16 x u16, one per branch) sites(16 x u16) finds(16 x u8)
+    CMSG_RESEARCH_SOLVE = 0x528,        // project(4) keystones(4)
+    SMSG_RESEARCH_COMPLETE = 0x529,     // project(4) firstCompleted(4, unix time) completionCount(4)
+    CMSG_REQUEST_RESEARCH_HISTORY = 0x52A,
+    SMSG_RESEARCH_SETUP_HISTORY = 0x52B, // count(4), then count x (project(4) firstCompleted(4) completionCount(4))
     SMSG_SEAMLESS_TRANSFER = 0x54F,     // seamless continents (mod-seamless-ocean, Kalibro's number): map(4),
                                         // mode(1), count(1) + guids(8 each), mode 2: dx(4), dy(4)
     NUM_CUSTOM_MSG_TYPES = 0x550,

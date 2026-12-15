@@ -220,6 +220,11 @@
 #include "WoW/Source/DB/Rec/WMOAreaTableRec.h"
 #include "WoW/Source/DB/Rec/WeaponImpactSoundsRec.h"
 #include "WoW/Source/DB/Rec/WeaponSwingSounds2Rec.h"
+// Custom: Cataclysm's research tables (WHE F-150 Archaeology), loaded only when a patch has them
+#include "WoW/Source/DB/Rec/QuestPOIPointRec.h"
+#include "WoW/Source/DB/Rec/ResearchBranchRec.h"
+#include "WoW/Source/DB/Rec/ResearchProjectRec.h"
+#include "WoW/Source/DB/Rec/ResearchSiteRec.h"
 #include "WoW/Source/DB/Rec/WeatherRec.h"
 #include "WoW/Source/DB/Rec/WorldChunkSoundsRec.h"
 #include "WoW/Source/DB/Rec/WorldMapAreaRec.h"
@@ -466,6 +471,11 @@ extern WowClientDB<WeaponImpactSoundsRec> g_weaponImpactSoundsDB;
 extern WowClientDB<WeaponSwingSounds2Rec> g_weaponSwingSounds2DB;
 extern WowClientDB<WeatherRec> g_weatherDB;
 extern WowClientDB<WorldMapAreaRec> g_worldMapAreaDB;
+// Custom: Cataclysm's research tables (WHE F-150 Archaeology); empty unless a patch has them
+extern WowClientDB<QuestPOIPointRec> g_questPOIPointDB;
+extern WowClientDB<ResearchBranchRec> g_researchBranchDB;
+extern WowClientDB<ResearchProjectRec> g_researchProjectDB;
+extern WowClientDB<ResearchSiteRec> g_researchSiteDB;
 extern WowClientDB<WorldMapContinentRec> g_worldMapContinentDB;
 extern WowClientDB<WorldMapOverlayRec> g_worldMapOverlayDB;
 extern WowClientDB<WorldMapTransformsRec> g_worldMapTransformsDB;

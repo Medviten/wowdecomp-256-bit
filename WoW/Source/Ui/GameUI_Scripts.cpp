@@ -85,6 +85,7 @@
 #include "WoW/Source/Ui/CGBankInfo.h"
 #include "WoW/Source/Ui/CGCooldown.h"
 #include "WoW/Source/Ui/CGMinigameInfo.h"
+#include "WoW/Source/Ui/Archaeology.h" // Custom: WHE F-150
 #include "WoW/Source/Ui/CGQuestPOIFrame.h"
 #include "WoW/Source/Ui/CGTabardCreationFrame.h"
 #include "WoW/Source/Ui/CGWorldStateInfo.h"
@@ -6556,6 +6557,7 @@ void LoadScriptFunctions() {
     RaidInfoRegisterScriptFunctions();
     WorldStateInfoRegisterScriptFunctions();
     MinigameInfoRegisterScriptFunctions();
+    ArchaeologyRegisterScriptFunctions(); // Custom: Cataclysm's archaeology API (WHE F-150)
     KnowledgeBase_RegisterScriptFunctions();
     ItemSocketInfoRegisterScriptFunctions();
     PetitionVendorRegisterScriptFunctions();
@@ -6638,6 +6640,7 @@ void UnloadScriptFunctions() {
     RaidInfoUnregisterScriptFunctions();
     WorldStateInfoUnregisterScriptFunctions();
     MinigameInfoUnregisterScriptFunctions();
+    ArchaeologyUnregisterScriptFunctions(); // Custom: WHE F-150
     KnowledgeBase_UnregisterScriptFunctions();
     ItemSocketInfoUnregisterScriptFunctions();
     PetitionVendorUnregisterScriptFunctions();

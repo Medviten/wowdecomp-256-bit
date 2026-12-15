@@ -5,6 +5,7 @@
 #include "Engine/Source/lua-5.1/src/lauxlib.h"
 #include "Engine/Source/lua-5.1/src/lua.h"
 #include "WoW/Source/Ui/QuestLog.h"
+#include "WoW/Source/Ui/Archaeology.h" // Custom: WHE F-150
 
 // VERIFY: 59c6acd1 manual
 // OFFSET: 0x0058E800
@@ -182,6 +183,34 @@ static int32_t Script_DrawQuestBlob(lua_State* L) {
     return 0;
 }
 
+// Custom: Cataclysm's ArchaeologyDigSiteFrame:DrawBlob(blobID, draw), on this frame type: a dig site's shape (WHE
+// F-150), kept apart from quests by its negative quest id
+static int32_t Script_DrawBlob(lua_State* L) {
+    CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
+    int32_t blobID = static_cast<int32_t>(lua_tointeger(L, 2));
+
+    if (lua_toboolean(L, 3)) {
+        frame->AddQuest(CGArchaeology::GetBlobInfo(blobID));
+    } else {
+        frame->RemoveQuest(-blobID);
+    }
+
+    return 0;
+}
+
+// Custom: removes every shape (Cataclysm's ArchaeologyDigSiteFrame:DrawNone(), WHE F-150)
+static int32_t Script_DrawNone(lua_State* L) {
+    CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
+
+    for (uint32_t i = 0; i < 4; i++) {
+        if (frame->m_groups[i].m_info) {
+            frame->RemoveQuest(frame->m_groups[i].m_info->m_questId);
+        }
+    }
+
+    return 0;
+}
+
 // VERIFY: aaa0eec9 manual
 // OFFSET: 0x0058E9C0
 static int32_t Script_UpdateMouseOverTooltip(lua_State* L) {
@@ -215,6 +244,8 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "UpdateMouseOverTooltip", &Script_UpdateMouseOverTooltip },
     { "GetTooltipIndex", &Script_GetTooltipIndex },
     { "GetNumTooltips", &Script_GetNumTooltips },
+    { "DrawBlob", &Script_DrawBlob },   // Custom: WHE F-150
+    { "DrawNone", &Script_DrawNone },   // Custom: WHE F-150
 };
 
 // VERIFY: ae3af700 auto

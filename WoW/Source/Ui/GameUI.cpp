@@ -78,6 +78,7 @@
 #include "WoW/Source/Ui/CGBankInfo.h"
 #include "WoW/Source/Ui/CGCooldown.h"
 #include "WoW/Source/Ui/CGMinigameInfo.h"
+#include "WoW/Source/Ui/Archaeology.h" // Custom: WHE F-150
 #include "WoW/Source/Ui/CGQuestPOIFrame.h"
 #include "WoW/Source/Ui/CGTabardCreationFrame.h"
 #include "WoW/Source/Ui/CGWorldStateInfo.h"
@@ -1906,6 +1907,7 @@ void CGGameUI::InitializeGame() {
     CGCharacterInfo::InitializeGame();
     CGWorldStateInfo::InitializeGame();
     CGMinigameInfo::InitializeGame();
+    CGArchaeology::InitializeGame(); // Custom: Cataclysm's archaeology (WHE F-150)
     CGArenaTeamInfo::InitializeGame();
     CGLookingForGroup::InitializeGame();
     CGPetitionInfo::InitializeGame();
@@ -7199,6 +7201,7 @@ void CGGameUI::ShutdownGame() {
     CGCharacterInfo::ShutdownGame();
     CGWorldStateInfo::ShutdownGame();
     CGMinigameInfo::ShutdownGame();
+    CGArchaeology::ShutdownGame(); // Custom: WHE F-150
     CGArenaTeamInfo::ShutdownGame();
     CGLookingForGroup::ShutdownGame();
     CGPetitionInfo::ShutdownGame();
@@ -8193,6 +8196,7 @@ void CGGameUI::LeaveWorld() {
     CGAuctionHouse::CloseAuctionHouse();
     CGStableInfo::LeaveWorld();
     CGMinigameInfo::LeaveWorld();
+    CGArchaeology::LeaveWorld(); // Custom: WHE F-150
     CGRaidInfo::LeaveWorld();
     CGItemSocketInfo::LeaveWorld();
     PetitionVendorClose();

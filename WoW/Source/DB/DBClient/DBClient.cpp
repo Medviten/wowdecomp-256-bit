@@ -671,6 +671,12 @@ WowClientDB<WMOAreaTableRec> g_wmoAreaTableDB;
 // STATIC: 0x00AD4E50
 WowClientDB<WeaponImpactSoundsRec> g_weaponImpactSoundsDB;
 
+// Custom: Cataclysm's research tables (WHE F-150 Archaeology); empty unless a patch has them
+WowClientDB<QuestPOIPointRec> g_questPOIPointDB;
+WowClientDB<ResearchBranchRec> g_researchBranchDB;
+WowClientDB<ResearchProjectRec> g_researchProjectDB;
+WowClientDB<ResearchSiteRec> g_researchSiteDB;
+
 // STATIC: 0x00AD4E74
 WowClientDB<WeaponSwingSounds2Rec> g_weaponSwingSounds2DB;
 
@@ -1141,6 +1147,19 @@ void ClientDBInitialize() {
     }
 
     StaticDBLoadAll(&WowClientDB_Base::Load);
+
+    // Custom: Cataclysm's research tables (WHE F-150 Archaeology). Only realms with the modpak ship them; without them
+    // the tables stay empty and the archaeology API reports nothing (a missing table would be fatal in Load)
+    WowClientDB_Base* research[] = { &g_questPOIPointDB, &g_researchBranchDB, &g_researchProjectDB, &g_researchSiteDB };
+    const char* researchFiles[] = { QuestPOIPointRec::GetFilename(), ResearchBranchRec::GetFilename(),
+                                    ResearchProjectRec::GetFilename(), ResearchSiteRec::GetFilename() };
+
+    for (uint32_t i = 0; i < sizeof(research) / sizeof(research[0]); i++) {
+        if (SFile::FileExists(researchFiles[i])) {
+            research[i]->Load(__FILE__, __LINE__);
+        }
+    }
+
     GameTablesInitialize();
     InitResistances();
     InitTerrainTypeFlags();
