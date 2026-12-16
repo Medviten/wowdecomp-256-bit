@@ -1098,25 +1098,28 @@ static uint8_t s_seamlessMode;
 static std::vector<uint64_t> s_seamlessKeep; // objects the server sends again on the new map under the same GUIDs
 
 // Custom: mode 2 (relocate): the server moved the player, and the others travelling with it, to mapId without a
-// teleport (Map::SeamlessTransfer), shifted by (dx, dy) between coordinate frames. Only the terrain, the map id and
+// teleport (Map::SeamlessTransfer), shifted by (dx, dy) between coordinate frames, or by dz between stacked maps
+// (Khaz Algar's surface and underground, joined in the Coreway). Only the terrain, the map id and
 // (for a frame change) the travellers' positions change here: no object wipe, no movement reset, no ack; objects
 // left behind arrive as normal out-of-range updates.
 static std::vector<uint64_t> s_relocateKeep; // the others travelling with the player (ship, crew, pets)
 static float s_relocateDx;
 static float s_relocateDy;
+static float s_relocateDz;
 
 // Custom: moves the player, the travellers and the camera into the new frame. Passengers ride their transport.
-static uint32_t SeamlessShiftTravellers(CGPlayer_C* player, float dx, float dy) {
-    uint32_t shifted = player->m_movement->SeamlessShift(dx, dy) ? 1 : 0;
+static uint32_t SeamlessShiftTravellers(CGPlayer_C* player, float dx, float dy, float dz) {
+    uint32_t shifted = player->m_movement->SeamlessShift(dx, dy, dz) ? 1 : 0;
 
     for (uint64_t guid : s_relocateKeep) {
         auto unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPEMASK_UNIT, __FILE__, __LINE__));
-        shifted += unit && unit->m_movement && unit->m_movement->SeamlessShift(dx, dy);
+        shifted += unit && unit->m_movement && unit->m_movement->SeamlessShift(dx, dy, dz);
     }
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     camera->m_position.x += dx;
     camera->m_position.y += dy;
+    camera->m_position.z += dz;
     return shifted;
 }
 
@@ -1125,19 +1128,28 @@ static int32_t SeamlessRelocate(const void* data, void* param) {
     MapRec* map = g_mapDB.GetRecord(mapId);
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (map && player && (s_relocateDx != 0.0f || s_relocateDy != 0.0f)) {
-        // Frame change: the destination terrain streams in around the shifted position, then everyone moves there
+    if (map && player && (s_relocateDx != 0.0f || s_relocateDy != 0.0f || s_relocateDz != 0.0f)) {
+        // Frame change: the destination terrain streams in around the shifted position, then everyone moves there.
+        // A z shift joins two maps over the same tiles, so none of the old areas can stay: the destination's load
+        // around the player (a short hitch, no loading screen) instead of keeping all and streaming.
         C3Vector at = player->GetPosition();
         at.x += s_relocateDx;
         at.y += s_relocateDy;
-        s_softSwapFrameChange = true;
-        SoftSwapRun(map, at, true, true, "relocate+shift");
-        s_softSwapFrameChange = false;
-        uint32_t shifted = SeamlessShiftTravellers(player, s_relocateDx, s_relocateDy);
+        at.z += s_relocateDz;
+
+        if (s_relocateDz != 0.0f) {
+            SoftSwapRun(map, at, false, false, "relocate+lift");
+        } else {
+            s_softSwapFrameChange = true;
+            SoftSwapRun(map, at, true, true, "relocate+shift");
+            s_softSwapFrameChange = false;
+        }
+
+        uint32_t shifted = SeamlessShiftTravellers(player, s_relocateDx, s_relocateDy, s_relocateDz);
         uint32_t dropped = ClntObjMgrSeamlessDropOldFrame();
         char line[128];
-        SStrPrintf(line, sizeof(line), "  shifted %u units by %.1f %.1f, dropped %u old-frame objects", shifted,
-            s_relocateDx, s_relocateDy, dropped);
+        SStrPrintf(line, sizeof(line), "  shifted %u units by %.1f %.1f %.1f, dropped %u old-frame objects", shifted,
+            s_relocateDx, s_relocateDy, s_relocateDz, dropped);
         SoftSwapLog(line);
     } else if (map && CMap::SeamlessRetarget(map->m_directory, static_cast<int32_t>(mapId))) {
         // Frame union: the loaded terrain already is the destination's; only the map identity changes
@@ -1169,10 +1181,16 @@ static int32_t Packet_SMSG_SEAMLESS_TRANSFER(void* param, NETMESSAGE msgId, uint
 
     float dx = 0.0f;
     float dy = 0.0f;
+    float dz = 0.0f;
 
     if (mode == 2) {
         msg->Get(dx);
         msg->Get(dy);
+
+        // dz is only sent when not zero, so a server without it and older clients still agree on the rest
+        if (msg->m_read <= msg->m_size && msg->m_size - msg->m_read >= sizeof(dz)) {
+            msg->Get(dz);
+        }
     }
 
     if (!msg->IsRead() || !g_mapDB.GetRecord(mapId) || mode > 2) {
@@ -1185,7 +1203,7 @@ static int32_t Packet_SMSG_SEAMLESS_TRANSFER(void* param, NETMESSAGE msgId, uint
         // Relocate: the server already moved us (no NEW_WORLD or ack follows); swap terrain outside packet dispatch.
         // Objects created before that runs are already in the new frame, so only the listed travellers shift.
         // Everything else the client has now is in the old frame and goes when the swap runs.
-        if (dx != 0.0f || dy != 0.0f) {
+        if (dx != 0.0f || dy != 0.0f || dz != 0.0f) {
             ClntObjMgrSeamlessMarkOldFrame(s_seamlessKeep);
         }
 
@@ -1193,6 +1211,7 @@ static int32_t Packet_SMSG_SEAMLESS_TRANSFER(void* param, NETMESSAGE msgId, uint
         s_seamlessKeep.clear();
         s_relocateDx = dx;
         s_relocateDy = dy;
+        s_relocateDz = dz;
         EventSetTimer(0, SeamlessRelocate, reinterpret_cast<void*>(static_cast<uintptr_t>(mapId)));
         return 1;
     }

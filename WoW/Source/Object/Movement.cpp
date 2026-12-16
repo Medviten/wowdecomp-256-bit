@@ -5633,7 +5633,7 @@ void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float fa
 }
 
 // Custom: seamless continents, see Movement.h
-bool CMovement_C::SeamlessShift(float dx, float dy) {
+bool CMovement_C::SeamlessShift(float dx, float dy, float dz) {
     if (this->m_transportGuid) {
         return false;
     }
@@ -5646,6 +5646,7 @@ bool CMovement_C::SeamlessShift(float dx, float dy) {
     for (C3Vector* point : { &this->m_position, &this->m_anchorPos, &this->m_interpolationPos }) {
         point->x += dx;
         point->y += dy;
+        point->z += dz;
     }
 
     C3Vector world = this->GetPosition(this->m_position);

@@ -1330,7 +1330,7 @@ enum NETMESSAGE {
     CMSG_REQUEST_RESEARCH_HISTORY = 0x52A,
     SMSG_RESEARCH_SETUP_HISTORY = 0x52B, // count(4), then count x (project(4) firstCompleted(4) completionCount(4))
     SMSG_SEAMLESS_TRANSFER = 0x54F,     // seamless continents (mod-seamless-ocean, Kalibro's number): map(4),
-                                        // mode(1), count(1) + guids(8 each), mode 2: dx(4), dy(4)
+                                        // mode(1), count(1) + guids(8 each), mode 2: dx(4), dy(4)[, dz(4)]
     NUM_CUSTOM_MSG_TYPES = 0x550,
 };
 
