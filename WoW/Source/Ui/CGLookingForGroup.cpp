@@ -25,8 +25,9 @@
 #include "Engine/Source/FrameXML/LoadXML.h"
 
 // STATIC: 0x00A394B0
-// Custom: WHE F-100, class 10 (Hero) can take every role
-static const uint8_t s_classRoles[11] = { 0x0B, 0x0F, 0x09, 0x09, 0x0D, 0x0B, 0x0D, 0x09, 0x09, 0x0F, 0x0F };
+// Custom: WHE F-100, class 10 (Hero) can take every role. WHE F-172, class 12 (Demon Hunter) tanks or deals damage.
+// Room for class ids up to 31 (the server's MAX_CLASSES 32); classes without an entry take no role.
+static const uint8_t s_classRoles[31] = { 0x0B, 0x0F, 0x09, 0x09, 0x0D, 0x0B, 0x0D, 0x09, 0x09, 0x0F, 0x0F, 0x0B };
 
 // STATIC: 0x00ACDD6C
 static int32_t s_joinAttempts;
@@ -37,7 +38,8 @@ static float s_lastJoinTime;
 // VERIFY: 7da483d6 auto
 // OFFSET: 0x00552940
 uint8_t CGLookingForGroup::GetClassRoles(uint32_t classID) {
-    return s_classRoles[classID - 1];
+    // Custom: bounds check, for class ids past the table
+    return classID >= 1 && classID <= 31 ? s_classRoles[classID - 1] : 0;
 }
 
 // VERIFY: 29999d79 manual
@@ -123,7 +125,7 @@ int32_t PushDungeonEncounterInfo(lua_State* L, int32_t mapId, int32_t difficulty
 // OFFSET: 0x00553B50
 uint32_t FilterRolesByClass(uint8_t roles) {
     ChrClassesRec* rec = g_chrClassesDB.GetRecord(ClientServices::GetCharacterClass());
-    return roles & s_classRoles[rec->m_id - 1];
+    return roles & CGLookingForGroup::GetClassRoles(rec ? rec->m_id : 0); // Custom: bounds-checked lookup
 }
 
 // VERIFY: 49ccd8f7 manual

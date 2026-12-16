@@ -40,7 +40,8 @@ static CImVector s_hostileColor = CImVector(0x00, 0x00, 0xFF, 0xFF);
 static CImVector s_levelTextColor = CImVector(0xFF, 0xFF, 0xFF, 0xFF);
 
 // STATIC: 0x00B2DA20
-static CImVector s_classColors[12] = {
+// Custom: room for class ids up to 31 (the server's MAX_CLASSES 32); classes without an entry are black
+static CImVector s_classColors[32] = {
     CImVector(0x00, 0x00, 0x00, 0xFF),
     CImVector(0x6D, 0x9B, 0xC6, 0xFF),
     CImVector(0xBA, 0x8C, 0xF4, 0xFF),
@@ -53,6 +54,7 @@ static CImVector s_classColors[12] = {
     CImVector(0xC9, 0x82, 0x93, 0xFF),
     CImVector(0x80, 0xCC, 0xE6, 0xFF), // Custom: WHE F-100, class 10 (Hero)
     CImVector(0x0A, 0x7C, 0xFF, 0xFF),
+    CImVector(0xC9, 0x30, 0xA3, 0xFF), // Custom: WHE F-172, class 12 (Demon Hunter)
 };
 
 // STATIC: 0x00B2DA70
@@ -359,7 +361,7 @@ void CGNamePlateFrame::UpdateColorDisplay(CGUnit_C* unit) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPEMASK_PLAYER, __FILE__, __LINE__));
 
     if (g_ShowClassColorInNameplateCVar->m_intValue && (unit->m_obj->m_type & TYPEMASK_PLAYER) && unit->UnitReaction(player) <= 1) {
-        this->m_healthBarColor = s_classColors[unit->m_unit->m_unitFieldBytes0[1]];
+        this->m_healthBarColor = s_classColors[unit->m_unit->m_unitFieldBytes0[1] & 31]; // Custom: masked to the table
     } else if (unit->UnitReaction(player) <= 1) {
         this->m_healthBarColor = s_hostileColor;
     } else if (unit->m_obj->m_type & TYPEMASK_PLAYER) {
