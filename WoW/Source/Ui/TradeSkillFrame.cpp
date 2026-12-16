@@ -1318,6 +1318,12 @@ void CGTradeSkillInfo::SetTradeSkill(int32_t spellId, const WOWGUID& guid, const
         return;
     }
 
+    // Custom: Archaeology's skill spell opens the archaeology frame, as in Cataclysm (WHE F-150); it has no recipes
+    if (skillLine->m_id == 794) {
+        FrameScript_SignalEvent(SCRIPT_EVENT_ARCHAEOLOGY_TOGGLE, nullptr);
+        return;
+    }
+
     if (link) {
         if (!skillLine->m_canLink) {
             return;

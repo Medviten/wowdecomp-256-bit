@@ -1391,7 +1391,8 @@ enum UIErrors {
     EVENT(ARTIFACT_UPDATE, 722) \
     EVENT(ARTIFACT_HISTORY_READY, 723) \
     EVENT(ARTIFACT_COMPLETE, 724) \
-    EVENT(ARTIFACT_DIG_SITE_UPDATED, 725)
+    EVENT(ARTIFACT_DIG_SITE_UPDATED, 725) \
+    EVENT(ARCHAEOLOGY_TOGGLE, 726)
 
 enum SCRIPT_EVENT {
 #define SCRIPT_EVENT_ENUM(name, index) SCRIPT_EVENT_##name = index,
@@ -1399,7 +1400,7 @@ enum SCRIPT_EVENT {
     SCRIPT_EVENTS(SCRIPT_EVENT_ENUM, SCRIPT_EVENT_ALIAS_ENUM)
 #undef SCRIPT_EVENT_ALIAS_ENUM
 #undef SCRIPT_EVENT_ENUM
-    NUM_SCRIPT_EVENTS = 726 // Custom: 722 in the stock client, the archaeology events added
+    NUM_SCRIPT_EVENTS = 727 // Custom: 722 in the stock client, the archaeology events added
 };
 
 enum BATTLENET_PRESENCE_FIELD {
