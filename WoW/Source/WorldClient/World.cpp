@@ -1916,7 +1916,8 @@ void CWorldScene::UpdateViewerLiquid() {
     if (liquidType) {
         if (liquidType != static_cast<int32_t>(s_liquidTypeId) && (CWorld::enables & 0x2000000)) {
             const LiquidTypeRec* rec = g_liquidTypeDB.GetRecord(liquidType);
-            bool particles = (rec->m_flags & 8) != 0;
+            // Custom: rec can be null (a liquid type missing from LiquidType.dbc): no particles then
+            bool particles = rec && (rec->m_flags & 8) != 0;
             CWorld::particulate->m_enabled = particles;
 
             if (particles) {

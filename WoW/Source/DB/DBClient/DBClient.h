@@ -365,6 +365,13 @@ extern WowClientDB<LfgDungeonExpansionRec> g_lfgDungeonExpansionDB;
 extern WowClientDB<LfgDungeonGroupRec> g_lfgDungeonGroupDB;
 extern WowClientDB<LfgDungeonsRec> g_lfgDungeonsDB;
 extern WowClientDB<LiquidTypeRec> g_liquidTypeDB;
+
+// Custom: a LiquidType missing from LiquidType.dbc (retail-ported terrain's water, such as Kul Tiras) reads as flags
+// 0; the stock client read the record's flags without a check and crashed on such terrain
+inline int32_t LiquidTypeFlags(uint32_t id) {
+    const LiquidTypeRec* rec = g_liquidTypeDB.GetRecord(id);
+    return rec ? rec->m_flags : 0;
+}
 extern WowClientDB<LiquidMaterialRec> g_liquidMaterialDB;
 extern WowClientDB<LoadingScreensRec> g_loadingScreensDB;
 extern WowClientDB<LoadingScreenTaxiSplinesRec> g_loadingScreenTaxiSplinesDB;

@@ -1471,7 +1471,8 @@ bool CMap::VectorIntersectSubChunkList(C3Vector* start, C3Vector* end, float* di
             int32_t checkType = (flags & 0x10000) && !(flags & 0x20000);
 
             for (CChunkLiquid* liquid = chunk->m_liquidChunkLinkList.Head(); liquid; liquid = chunk->m_liquidChunkLinkList.Next(liquid)) {
-                if (checkType && !(g_liquidTypeDB.GetRecord(liquid->m_type)->m_flags & 4)) {
+                // Custom: LiquidTypeFlags, not GetRecord(...)->m_flags: the record can be missing (see DBClient.h)
+                if (checkType && !(LiquidTypeFlags(liquid->m_type) & 4)) {
                     continue;
                 }
 
@@ -4984,7 +4985,8 @@ bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CAaBo
             bool fishableOnly = (flags & 0x10000) && !(flags & 0x20000);
 
             for (CChunkLiquid* liquid = chunk->m_liquidChunkLinkList.Head(); liquid; liquid = chunk->m_liquidChunkLinkList.Next(liquid)) {
-                if (!fishableOnly || (g_liquidTypeDB.GetRecord(liquid->m_type)->m_flags & 0x4)) {
+                // Custom: LiquidTypeFlags, not GetRecord(...)->m_flags: the record can be missing (see DBClient.h)
+                if (!fishableOnly || (LiquidTypeFlags(liquid->m_type) & 0x4)) {
                     CMap::GetChunkLiquidFacets(chunk, &localBox, &rect, liquid, facets);
                 }
             }
@@ -5783,7 +5785,8 @@ bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CFrus
         bool fishableOnly = (flags & 0x10000) && !(flags & 0x20000);
 
         for (CChunkLiquid* liquid = chunk->m_liquidChunkLinkList.Head(); liquid; liquid = chunk->m_liquidChunkLinkList.Next(liquid)) {
-            if (!fishableOnly || (g_liquidTypeDB.GetRecord(liquid->m_type)->m_flags & 0x4)) {
+            // Custom: LiquidTypeFlags, not GetRecord(...)->m_flags: the record can be missing (see DBClient.h)
+            if (!fishableOnly || (LiquidTypeFlags(liquid->m_type) & 0x4)) {
                 CMap::GetChunkLiquidFacets(chunk, &localFrustum, &rect, liquid, facets);
             }
         }
@@ -6770,7 +6773,8 @@ bool CMap::GetTrisChunk(int32_t chunkX, int32_t chunkY, const CiRect& cellRect, 
         bool oceanOnly = (flags & 0x10000) && !(flags & 0x20000);
 
         for (CChunkLiquid* liquid = chunk->m_liquidChunkLinkList.Head(); liquid; liquid = chunk->m_liquidChunkLinkList.Next(liquid)) {
-            if (oceanOnly && !(g_liquidTypeDB.GetRecord(liquid->m_type)->m_flags & 0x4)) {
+            // Custom: LiquidTypeFlags, not GetRecord(...)->m_flags: the record can be missing (see DBClient.h)
+            if (oceanOnly && !(LiquidTypeFlags(liquid->m_type) & 0x4)) {
                 continue;
             }
 
