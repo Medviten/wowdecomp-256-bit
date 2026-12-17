@@ -396,7 +396,16 @@ static int32_t Script_GetMapInfo(lua_State* L) {
         lua_pushnil(L);
     }
 
-    return 4;
+    // Custom: the shown phase's name suffix ("Turtle"), else nil: the World map shows World<suffix> art (WHE F-161)
+    const char* suffix = CGWorldMap::GetPhaseSuffix();
+
+    if (suffix) {
+        lua_pushstring(L, suffix);
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 5;
 }
 
 // VERIFY: b153db79 auto
@@ -507,6 +516,20 @@ static int32_t Script_GetMapLandmarkInfo(lua_State* L) {
     lua_pushnil(L);
     lua_pushnil(L);
     return 7;
+}
+
+// Custom: UpdateMapHighlight's 9th value: the base row's file name when SHOWN is a phase version (WHE F-161), whose
+// highlight art may be missing (WorldMapFrame.lua then uses the base one rather than keep the last texture)
+static int32_t PushBaseHighlight(lua_State* L, int32_t highlight, const WorldMapAreaRec* shown) {
+    WorldMapAreaRec* base = g_worldMapAreaDB.GetRecord(highlight);
+
+    if (base && base != shown) {
+        lua_pushstring(L, base->m_areaName);
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 9;
 }
 
 // VERIFY: 7570dd98 manual
@@ -673,7 +696,7 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
             lua_pushnumber(L, continentRec->m_scale * height * 0.023952097);
             lua_pushnumber(L, left * 0.015968064);
             lua_pushnumber(L, top * 0.023952097);
-            return 8;
+            return PushBaseHighlight(L, highlight, area);
         }
     } else {
         lua_pushnumber(L, 1.0);
@@ -716,7 +739,7 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
             lua_pushnumber(L, invHeight * height);
             lua_pushnumber(L, invWidth * offsetX);
             lua_pushnumber(L, invHeight * offsetY);
-            return 8;
+            return PushBaseHighlight(L, highlight, area);
         }
     }
 
@@ -724,7 +747,7 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
         lua_pushnumber(L, 0.0);
     }
 
-    return 8;
+    return PushBaseHighlight(L, highlight, area);
 }
 
 // VERIFY: 29e7c946 auto

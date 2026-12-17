@@ -180,6 +180,27 @@ WorldMapAreaRec* CGWorldMap::GetShownArea(int32_t areaID) {
     return area;
 }
 
+// Custom: the name a shown phase continent adds to its base continent's ("Turtle" for AzerothTurtle), or nullptr: the
+// World map shows World<suffix> art where it has it (WHE F-149/F-161)
+const char* CGWorldMap::GetPhaseSuffix() {
+    for (int32_t i = 0; i < g_worldMapAreaDB.m_numRecords && s_numPhaseMaps; i++) {
+        WorldMapAreaRec* rec = &g_worldMapAreaDB.m_records[i];
+
+        if (rec->m_areaID || CGWorldMap::IsPhaseArea(rec)) {
+            continue;
+        }
+
+        WorldMapAreaRec* shown = CGWorldMap::GetShownArea(rec->m_id);
+        size_t length = SStrLen(rec->m_areaName);
+
+        if (shown != rec && !SStrCmpI(shown->m_areaName, rec->m_areaName, length) && shown->m_areaName[length]) {
+            return shown->m_areaName + length;
+        }
+    }
+
+    return nullptr;
+}
+
 // Custom: whether a continent on CONTINENTMAPID lists ZONE: stock's rule (a row with an area shown on that map) for
 // base rows; phase rows only as extra zones (see above)
 static bool IsListedZone(const WorldMapAreaRec* zone, int32_t continentMapID) {

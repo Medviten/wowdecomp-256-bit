@@ -111,6 +111,7 @@ class CGWorldMap {
     static bool IsPhaseArea(const WorldMapAreaRec* area);
     static int32_t GetAreaMapID(const WorldMapAreaRec* area);
     static WorldMapAreaRec* GetShownArea(int32_t areaID);
+    static const char* GetPhaseSuffix();
     static void RefreshPhaseMaps();
 };
 
