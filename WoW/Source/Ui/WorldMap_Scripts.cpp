@@ -385,7 +385,18 @@ static int32_t Script_GetMapInfo(lua_State* L) {
     }
 
     lua_pushnumber(L, size);
-    return 3;
+
+    // Custom: a phase version's base map name (WHE F-153/F-161), else nil. Phase art may redraw only some tiles
+    // (Turtle's continents: 2 of 12); WorldMapFrame.lua shows the base map's tile where the phase one is missing.
+    WorldMapAreaRec* base = g_worldMapAreaDB.GetRecord(CGWorldMap::GetCurrentAreaID());
+
+    if (base && CGWorldMap::GetShownArea(base->m_id) != base) {
+        lua_pushstring(L, base->m_areaName);
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 4;
 }
 
 // VERIFY: b153db79 auto
