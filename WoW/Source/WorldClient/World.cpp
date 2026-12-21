@@ -1193,7 +1193,8 @@ void World::PrepareAreaOfInterest(const C3Vector& position) {
     GxuXformCalcFrustumCorners(view, projection, corners);
 
     float distance = sqrtf(corners[7].z * corners[7].z + corners[7].y * corners[7].y + corners[7].x * corners[7].x);
-    float farClip = s_farClip;
+    // Custom: full-detail terrain streams to DetailFarClip, not the whole view distance
+    float farClip = World::DetailFarClip();
     float streamDistance;
 
     if (farClip > distance) {
@@ -1330,10 +1331,10 @@ float World::ValidateFarClip(float farClip, int32_t mapID) {
         maxFarClip = 2375.0f / 3.0f;
     }
 
-    // Custom: farClipLimit above 0 replaces the stock caps (~791, or ~1583 with farClipOverride). Held to 5000 here too
-    // (see FarClipLimitCallback), so a larger value saved by an older build can't crash the client at load.
+    // Custom: farClipLimit above 0 replaces the stock caps (~791, or ~1583 with farClipOverride). Held to 10000 here too
+    // (see FarClipLimitCallback). Terrain streams only to DetailFarClip, so the view distance itself is safe.
     if (CWorldParam::cvar_farClipLimit && CWorldParam::cvar_farClipLimit->m_floatValue > 0.0f) {
-        maxFarClip = CWorldParam::cvar_farClipLimit->m_floatValue < 5000.0f ? CWorldParam::cvar_farClipLimit->m_floatValue : 5000.0f;
+        maxFarClip = CWorldParam::cvar_farClipLimit->m_floatValue < 10000.0f ? CWorldParam::cvar_farClipLimit->m_floatValue : 10000.0f;
     }
 
     if (farClip < 550.0f / 3.0f) {
@@ -1345,6 +1346,21 @@ float World::ValidateFarClip(float farClip, int32_t mapID) {
     }
 
     return maxFarClip;
+}
+
+// Custom: the distance full-detail terrain streams to and its pools are sized for (PrepareAreaOfInterest,
+// CMapRenderChunk::UpdatePools); stock used the view distance. On Vulkan it stops at terrainDetailDistance and the
+// horizon (WDL, CMap::RenderLowDetail) draws the rest of the view distance, as in Kalibro's client (b6b85a39). Never
+// above 5000 on any device: the pools grow with its square (see FarClipLimitCallback).
+float World::DetailFarClip() {
+    float clip = World::s_farClip;
+
+    if (g_theGxDevicePtr && g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan && CWorldParam::cvar_terrainDetailDistance) {
+        float detail = CWorldParam::cvar_terrainDetailDistance->m_floatValue;
+        clip = std::min(clip, std::max(detail, 300.0f));
+    }
+
+    return std::min(clip, 5000.0f);
 }
 
 // VERIFY: 1f595043 auto
@@ -2063,7 +2079,16 @@ void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     float farZ = camera->m_farZ;
     float fov = camera->FOV();
-    GxuXformCreateProjection_Exact(fov * 0.60000002f, camera->m_aspect, farZ - 50.0f, World::s_horizonFarClipScale * World::s_farClip, *projection);
+    // Custom: when full detail stops short of the view distance (DetailFarClip), the horizon starts inside it, not at
+    // the far plane (Kalibro's b6b85a39). It draws in the depth range behind the scene, so nearer terrain covers it.
+    float nearZ = farZ - 50.0f;
+    float detail = World::DetailFarClip();
+
+    if (detail < World::s_farClip) {
+        nearZ = std::min(nearZ, std::max(detail * 0.5f, 100.0f));
+    }
+
+    GxuXformCreateProjection_Exact(fov * 0.60000002f, camera->m_aspect, nearZ, World::s_horizonFarClipScale * World::s_farClip, *projection);
 }
 
 // VERIFY: 6cb64bd1 manual

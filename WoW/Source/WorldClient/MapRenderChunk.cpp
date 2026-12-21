@@ -590,7 +590,8 @@ void CMapRenderChunk::UpdatePools() {
     CMap::ClearAllRenderChunks();
     CMapRenderChunk::Destroy();
 
-    int32_t radius = 1 - static_cast<int32_t>(World::s_farClip * -0.03f);
+    // Custom: sized for the distance terrain streams to (World::DetailFarClip), not the whole view distance
+    int32_t radius = 1 - static_cast<int32_t>(World::DetailFarClip() * -0.03f);
     uint32_t count = (2 * radius * radius + 1) & ~1u;
 
     CMapRenderChunk::s_pnEstimateVertex = 145 * count;

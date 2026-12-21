@@ -1,4 +1,5 @@
 #include "MapLowDetail.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
@@ -247,6 +248,25 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
     }
 }
 
+// Custom: a horizon vertex's grey from the WDL's slope and height (Kalibro's TerrainHorizon::Shade, b6b85a39), so the
+// horizon reads as land once its fog no longer covers it (RenderLowDetail). WDL stores 17x17 corners, then 16x16 cell
+// centers; edge corners use only their own height so neighbouring tiles agree.
+static int32_t LowDetailShade(const int16_t* heights, int32_t i) {
+    int32_t slope = 0;
+
+    if (i >= 289) {
+        int32_t cell = i - 289;
+        int32_t p = cell + cell / 16;
+        slope = heights[p] - heights[p + 18];
+    } else if (i > 16 && i < 272 && i % 17 && i % 17 != 16) {
+        slope = (heights[i - 18] - heights[i + 18]) / 2;
+    }
+
+    int32_t relief = std::min(std::max(slope, -48), 48);
+    int32_t elevation = std::min(std::max(heights[i] / 16, -16), 50);
+    return 91 + relief + elevation;
+}
+
 // VERIFY: c20afbce manual
 // OFFSET: 0x007D5E70
 void CMap::RenderLowDetail(CMapAreaLow* area) {
@@ -260,7 +280,10 @@ void CMap::RenderLowDetail(CMapAreaLow* area) {
 
     DayNight::DNInfo* info = DayNight::GetInfo();
     GxRsSet(GxRs_FogStart, 0.0f);
-    GxRsSet(GxRs_FogEnd, 1.0f);
+    // Custom: when full-detail terrain stops short of the view distance (World::DetailFarClip, Vulkan), the horizon
+    // fades into the fog out to 1.45 x the view distance instead of being all fog colour (Kalibro's b6b85a39)
+    float fogEnd = World::DetailFarClip() < World::s_farClip ? World::s_farClip * 1.45f : 1.0f;
+    GxRsSet(GxRs_FogEnd, fogEnd);
     CImVector color = info->m_fog.m_color;
     GxRsSet(GxRs_FogColor, *reinterpret_cast<int32_t*>(&color));
     GxRsSet(GxRs_Lighting, 0);
@@ -343,8 +366,10 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
         for (int32_t col = 0; col < 17; col++) {
             vertex->p.x = x;
             vertex->p.y = y;
+            // Custom: shaded (LowDetailShade) instead of white; stock's fog covered it entirely
+            int32_t shade = LowDetailShade(area->m_heights, index);
             vertex->p.z = area->m_heights[index++];
-            vertex->c = CImVector(0xFF, 0xFF, 0xFF, 0xFF);
+            vertex->c = CImVector(static_cast<uint8_t>(shade - 8), static_cast<uint8_t>(shade + 3), static_cast<uint8_t>(shade), 0xFF);
             vertex++;
             y -= 33.333332f;
         }
@@ -360,8 +385,10 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
         for (int32_t col = 0; col < 16; col++) {
             vertex->p.x = x;
             vertex->p.y = y;
+            // Custom: shaded (LowDetailShade) instead of white; stock's fog covered it entirely
+            int32_t shade = LowDetailShade(area->m_heights, index);
             vertex->p.z = area->m_heights[index++];
-            vertex->c = CImVector(0xFF, 0xFF, 0xFF, 0xFF);
+            vertex->c = CImVector(static_cast<uint8_t>(shade - 8), static_cast<uint8_t>(shade + 3), static_cast<uint8_t>(shade), 0xFF);
             vertex++;
             y -= 33.333332f;
         }

@@ -34,6 +34,8 @@ class CWorldParam {
     // Custom: farClipLimit (view distance cap, 0 = stock) and disableFog
     static CVar* cvar_farClipLimit;
     static CVar* cvar_disableFog;
+    // Custom: terrainDetailDistance, how far full-detail terrain streams on Vulkan (World::DetailFarClip)
+    static CVar* cvar_terrainDetailDistance;
     // Custom: wmoCullScale, hides small WMOs at a distance (see CWorldScene::CullMapObjDefGroups)
     static CVar* cvar_wmoCullScale;
     // Custom: grass wind (see CDetailDoodad wind)

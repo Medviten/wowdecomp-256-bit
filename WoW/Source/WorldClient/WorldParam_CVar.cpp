@@ -92,6 +92,7 @@ CVar* CWorldParam::cvar_farClipOverride;
 // Custom: view distance cap and fog toggle
 CVar* CWorldParam::cvar_farClipLimit;
 CVar* CWorldParam::cvar_disableFog;
+CVar* CWorldParam::cvar_terrainDetailDistance;
 // Custom: small-WMO distance cull
 CVar* CWorldParam::cvar_wmoCullScale;
 
@@ -146,15 +147,15 @@ bool CWorldParam::BakedShadowMapsCallback(CVar* var, const char* oldValue, const
     return true;
 }
 
-// Custom: farClipLimit 0 keeps the stock caps; otherwise 183-5000 yards. Re-applies farclip so it takes effect at once.
-// The top is 5000 because CMapRenderChunk::UpdatePools sizes its terrain vertex/index pools by the square of farclip
-// (~280 MB at 5000, against ~20 MB at the stock 1583); far above that the size overflows the pool's int32 and the
-// client crashes (100000 did), and the streamed area grows to whole continents.
+// Custom: farClipLimit 0 keeps the stock caps; otherwise 183-10000 yards. Re-applies farclip so it takes effect at once.
+// Terrain streams and its pools are sized only to World::DetailFarClip (at most 5000): CMapRenderChunk::UpdatePools
+// sizes its vertex/index pools by the square of that distance (~280 MB at 5000), and far above it the size overflows the
+// pool's int32 and the client crashes (100000 did). Beyond the detail distance only the horizon (WDL) draws.
 static bool FarClipLimitCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float limit = SStrToFloat(value);
 
-    if (limit != 0.0f && (limit < 550.0f / 3.0f || limit > 5000.0f)) {
-        ConsoleWrite("farClipLimit must be 0 (stock) or 183-5000.", DEFAULT_COLOR);
+    if (limit != 0.0f && (limit < 550.0f / 3.0f || limit > 10000.0f)) {
+        ConsoleWrite("farClipLimit must be 0 (stock) or 183-10000.", DEFAULT_COLOR);
         return false;
     }
 
@@ -163,6 +164,17 @@ static bool FarClipLimitCallback(CVar* var, const char* oldValue, const char* va
         World::SetFarClip(CWorldParam::cvar_farClip->m_floatValue);
     }
 
+    return true;
+}
+
+// Custom: terrainDetailDistance (Kalibro's, Kalibros-client b6b85a39) at least 300 yards; the terrain pools follow it.
+static bool TerrainDetailDistanceCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    if (SStrToFloat(value) < 300.0f) {
+        ConsoleWrite("terrainDetailDistance must be at least 300.", DEFAULT_COLOR);
+        return false;
+    }
+
+    CMapRenderChunk::SetDirty();
     return true;
 }
 
@@ -711,6 +723,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_grassParting = CVar::Register("grassParting", "Grass bends away from your character (needs grassWind)", 1, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_wmoCullScale = CVar::Register("wmoCullScale", "Hide a WMO farther than this many times its radius, at least 400 yards (0 = off)", 1, "60", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_disableFog = CVar::Register("disableFog", "Push distance fog past the horizon (not underwater)", 1, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_terrainDetailDistance = CVar::Register("terrainDetailDistance", "Vulkan: how far full-detail terrain loads, in yards; the horizon draws the rest of the view distance", 1, "2000", TerrainDetailDistanceCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_bakedShadowMaps = CVar::Register("bakedShadowMaps", "Map ids drawn without real-time exterior shadows (baked terrain shadows only)", 1, "860 1", CWorldParam::BakedShadowMapsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::BakedShadowMapsCallback(CWorldParam::cvar_bakedShadowMaps, nullptr, CWorldParam::cvar_bakedShadowMaps->m_stringValue.m_str, nullptr);
     CWorldParam::cvar_lod = CVar::Register("lod", "Video option: Toggle Lod", 1, "0", CWorldParam::LodCallback, CATEGORY_GRAPHICS, false, nullptr, false);
