@@ -272,7 +272,8 @@ void MapPrefetchStart(const char* mapDirectory, const C3Vector& position) {
 
     for (const char* extension : extensions) {
         SStrPrintf(name, sizeof(name), "World\\Maps\\%s\\%s.%s", mapDirectory, mapDirectory, extension);
-        Queue(name, Kind::Plain);
+        // A map without terrain (the Deeprun Tram) names its one building in the WDT, as an ADT does
+        Queue(name, extension == extensions[0] ? Kind::Adt : Kind::Plain);
     }
 
     // The arrival tile first, then the ring around it. shortcut: plain tiles only, no terrain swaps or seamless

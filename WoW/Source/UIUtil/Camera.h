@@ -171,6 +171,7 @@ class CGCamera : public CSimpleCamera {
     void BeginBobbingSmooth();
     void CalcTerrainTilt(CGObject_C* target, uint32_t time);
     void CameraTeleported(float facing);
+    void SeamlessShift(float dx, float dy, float dz, float rot); // Custom: seamless handoffs, moves the camera with its target
     uint32_t CanSmoothTargetFacing(CGObject_C* target);
     void CancelSmoothPitch();
     void CancelSmoothTargetOffset();

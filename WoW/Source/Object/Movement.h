@@ -293,7 +293,8 @@ class CMovement_C : public CMovementShared {
     void Teleport(WOWGUID transport, const C3Vector& position, float facing, int32_t a4, int32_t needAck, uint8_t seat);
     // Custom: seamless continents' sea <-> sea handoff. Moves the unit by (dx, dy, dz) keeping its movement
     // state (direction flags, speed, falling), unlike Teleport. False for a passenger: it rides its transport.
-    bool SeamlessShift(float dx, float dy, float dz = 0.0f);
+    // rot turns the unit around the world's origin first (two maps holding the same place at different angles).
+    bool SeamlessShift(float dx, float dy, float dz = 0.0f, float rot = 0.0f);
     uint32_t RequestMove(uint32_t time, uint32_t elapsed, const C3Vector& move);
     int32_t PlotUnitSplineMovement(uint32_t time, uint32_t elapsed, C3Vector* position);
     void ApplyMovement(uint32_t time, uint32_t elapsed);

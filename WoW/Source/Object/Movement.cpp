@@ -5633,7 +5633,7 @@ void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float fa
 }
 
 // Custom: seamless continents, see Movement.h
-bool CMovement_C::SeamlessShift(float dx, float dy, float dz) {
+bool CMovement_C::SeamlessShift(float dx, float dy, float dz, float rot) {
     if (this->m_transportGuid) {
         return false;
     }
@@ -5643,11 +5643,39 @@ bool CMovement_C::SeamlessShift(float dx, float dy, float dz) {
         this->RemoveSpline();
     }
 
+    const float cosRot = cosf(rot);
+    const float sinRot = sinf(rot);
+
     for (C3Vector* point : { &this->m_position, &this->m_anchorPos, &this->m_interpolationPos }) {
-        point->x += dx;
-        point->y += dy;
+        const float x = point->x;
+        const float y = point->y;
+        point->x = cosRot * x - sinRot * y + dx;
+        point->y = sinRot * x + cosRot * y + dy;
         point->z += dz;
     }
+
+    if (rot != 0.0f) {
+        // Facings and the direction of travel, also while falling (CalcDirection leaves a jump's direction alone)
+        for (float* facing : { &this->m_facing, &this->m_anchorFacing, &this->m_interpolationFacing }) {
+            *facing = CMath::normalizeangle0to2pi_(*facing + rot);
+        }
+
+        const C3Vector dir = this->m_moveDir;
+        this->m_moveDir.x = cosRot * dir.x - sinRot * dir.y;
+        this->m_moveDir.y = sinRot * dir.x + cosRot * dir.y;
+        const C2Vector dir2D = this->m_moveDir2D;
+        this->m_moveDir2D.x = cosRot * dir2D.x - sinRot * dir2D.y;
+        this->m_moveDir2D.y = sinRot * dir2D.x + cosRot * dir2D.y;
+        const C3Vector normal = this->m_groundNormal;
+        this->m_groundNormal.x = cosRot * normal.x - sinRot * normal.y;
+        this->m_groundNormal.y = sinRot * normal.x + cosRot * normal.y;
+        this->m_unit->RotateFacing(rot);
+        this->FixupQueuedSetFacingEvents(rot);
+    }
+
+    // The fall and step heights are absolute: without this a jump over a z shift lands as a long fall
+    this->m_fallStartZ += dz;
+    this->m_stepUpStartZ += dz;
 
     C3Vector world = this->GetPosition(this->m_position);
     this->ValidateWorldPosition(world);

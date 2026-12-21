@@ -1511,6 +1511,32 @@ void CGCamera::CameraTeleported(float facing) {
     this->UpdateYaw(facing - current);
 }
 
+// Custom: a seamless handoff moved the camera's target: turned by rot around the world's origin, then shifted. The yaw is
+// relative to the target's facing, except while the facing is ignored (free look, mouse turning), when it is the world's.
+void CGCamera::SeamlessShift(float dx, float dy, float dz, float rot) {
+    const float cosRot = cosf(rot);
+    const float sinRot = sinf(rot);
+
+    for (C3Vector* point : { &this->m_position, &this->m_targetPosition }) {
+        const float x = point->x;
+        const float y = point->y;
+        point->x = cosRot * x - sinRot * y + dx;
+        point->y = sinRot * x + cosRot * y + dy;
+        point->z += dz;
+    }
+
+    if (rot == 0.0f) {
+        return;
+    }
+
+    this->m_targetFacing = CMath::normalizeangle0to2pi_(this->m_targetFacing + rot);
+    this->m_freeLookYaw = CMath::normalizeangle0to2pi_(this->m_freeLookYaw + rot);
+
+    if (this->m_ignoreFacingRefs > 0) {
+        this->UpdateYaw(rot);
+    }
+}
+
 // VERIFY: fd583d08 manual
 // OFFSET: 0x005FFDE0
 uint32_t CGCamera::CanSmoothTargetFacing(CGObject_C* target) {
