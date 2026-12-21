@@ -8,6 +8,9 @@
 
 class CDataStore;
 
+// Custom: talent groups (specs) the client keeps, was 2 (dual spec); matches the server's MAX_TALENT_SPECS (WHE F-174)
+static constexpr uint32_t MAX_TALENT_GROUPS = 8;
+
 struct lua_State;
 
 class TalentRec;
@@ -85,7 +88,7 @@ class CGTalentInfo {
     static int32_t m_petTalentTab;
     static TSFixedArray<TalentTabInfo*> m_tabs;
     static TSFixedArray<TalentTabInfo*> m_petTabs;
-    static CGTalentGroup_C m_talentGroups[2];
+    static CGTalentGroup_C m_talentGroups[MAX_TALENT_GROUPS]; // Custom: was [2]
     static CGTalentGroup_C m_petTalentGroup;
     // Custom: WHE F-100. A Hero's talent list holds every class's tabs. The Lua API keeps talking about three tabs, those
     // of m_heroTalentClass, so the stock frame works unchanged; MapHeroTab turns its index into the real one.
@@ -127,7 +130,7 @@ class CGTalentInfo_Inspect {
     static uint32_t m_numTalentGroups;
     static int32_t m_unspentTalentPoints;
     static TSFixedArray<TalentTabInfo*> m_tabs;
-    static CGTalentGroup_C m_talentGroups[2];
+    static CGTalentGroup_C m_talentGroups[MAX_TALENT_GROUPS]; // Custom: was [2]
     static void EnterWorld();
     static void ShutdownGame();
     static void Reset();
