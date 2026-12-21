@@ -14519,12 +14519,12 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, int32_t hasDispl
 
             const char* bakeName = this->m_displayInfoExtra->m_bakeName;
 
-            if (!bakeName || !*bakeName) {
-                return 0;
+            // Custom: an NPC extra without a bake is composited from its skin/face/hair like a player (the stock client
+            // gives up). Lets ported retail NPCs of custom races (Kul Tiran ...) be dressed without a baked texture
+            if (bakeName && *bakeName) {
+                data.m_flags |= 0x1;
+                SStrPrintf(data.m_npcSkinTexture, sizeof(data.m_npcSkinTexture), "%s%s", "Textures\\BakedNpcTextures\\", bakeName);
             }
-
-            data.m_flags |= 0x1;
-            SStrPrintf(data.m_npcSkinTexture, sizeof(data.m_npcSkinTexture), "%s%s", "Textures\\BakedNpcTextures\\", bakeName);
         }
     }
 
