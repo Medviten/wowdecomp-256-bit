@@ -413,3 +413,6 @@ CMakeSettings.json
 
 # CMake build directories (build/x64, build/retail, ...)
 build/
+
+# Vulkan shader translator output (Tools/VulkanShaders/README.md)
+/Tools/VulkanShaders/translated
