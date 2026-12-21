@@ -106,6 +106,7 @@
 #include "WoW/Source/WorldClient/FrameTime.h"
 #include "WoW/Source/WorldClient/Map.h"
 #include "WoW/Source/WorldClient/MapWeather.h"
+#include "WoW/Source/WorldClient/MapPrefetch.h"
 #include "WoW/Source/WorldClient/shadow.h"
 #include "WoW/Source/WorldClient/World.h"
 #include "WoW/Source/WorldClient/WorldParam.h"
@@ -1138,6 +1139,11 @@ static int32_t SeamlessRelocate(const void* data, void* param) {
         at.z += s_relocateDz;
 
         if (s_relocateDz != 0.0f) {
+            // Custom: what the prefetch hint got through before the load waits for every file in flight
+            char summary[160];
+            MapPrefetchStop(summary, sizeof(summary));
+            SoftSwapLog(summary);
+
             // Only the shaft around the player loads before play goes on (it must be solid underfoot); the far
             // caverns stream in afterwards instead of holding the game for seconds
             World::s_loadFarClipLimit = 100.0f;
@@ -1196,6 +1202,25 @@ static int32_t Packet_SMSG_SEAMLESS_TRANSFER(void* param, NETMESSAGE msgId, uint
         if (msg->m_read <= msg->m_size && msg->m_size - msg->m_read >= sizeof(dz)) {
             msg->Get(dz);
         }
+    }
+
+    // Custom: mode 3 (prefetch): a lift to mapId is near; read its files around (x, y, z) ahead of the switch
+    if (mode == 3) {
+        C3Vector at;
+        msg->Get(at.x);
+        msg->Get(at.y);
+        msg->Get(at.z);
+        MapRec* map = g_mapDB.GetRecord(mapId);
+
+        if (msg->IsRead() && map) {
+            MapPrefetchStart(map->m_directory, at);
+            char line[160];
+            SStrPrintf(line, sizeof(line), "prefetch hint -> %u (%s) at %.0f %.0f %.0f", mapId, map->m_directory, at.x,
+                at.y, at.z);
+            SoftSwapLog(line);
+        }
+
+        return 1;
     }
 
     if (!msg->IsRead() || !g_mapDB.GetRecord(mapId) || mode > 2) {

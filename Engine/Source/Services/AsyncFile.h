@@ -52,6 +52,7 @@ void AsyncFileReadUnloadPostList();
 void AsyncFileReadSetFrameBudget(uint32_t milliseconds);
 void AsyncFileReadSetLoadingScreen(bool shown);
 void AsyncFileReadAddReaders(uint32_t count);
+bool AsyncFileReadIsWaiting(); // Custom: the game blocks on files (a load or AsyncFileReadWait)
 void AsyncFileReadWait(CAsyncObject* object);
 void AsyncFileReadWaitAll();
 void DefaultAsyncObjectCleanupCallback(CAsyncObject* object);

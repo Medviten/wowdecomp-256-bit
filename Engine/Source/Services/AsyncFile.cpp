@@ -720,6 +720,11 @@ void AsyncFileReadSetLoadingScreen(bool shown) {
     s_loadingScreen = shown;
 }
 
+// Custom: true while the game blocks on files, so optional work (MapPrefetch) holds off instead of lengthening it
+bool AsyncFileReadIsWaiting() {
+    return s_inFileWait > 0;
+}
+
 // Custom: extra reader threads on the disk queue (asyncReaders), so files are read and unpacked side by side instead
 // of one after another; the archives lock their own reads (IOLockUnit), as the main thread already reads alongside
 // the original single reader
