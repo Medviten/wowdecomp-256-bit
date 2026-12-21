@@ -457,6 +457,9 @@ extern float s_horizonNearClipScale;
 extern int32_t s_detailDoodadDensity;
 extern float s_nearClip;
 extern float s_prevFarClip;
+// Custom: when > 0, CWorld::LoadMap loads only this far around the position (a seamless lift between stacked maps:
+// the shaft blocks, the rest streams in); the far clip itself stays the CVar's
+extern float s_loadFarClipLimit;
 extern int32_t s_texCacheDirty;
 extern uint32_t s_texCacheOverride;
 extern int32_t s_waterLOD;

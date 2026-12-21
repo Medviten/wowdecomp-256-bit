@@ -301,6 +301,9 @@ float World::s_prevFarClip;
 // STATIC: 0x00CD7748
 float World::s_farClip;
 
+// Custom: see World.h
+float World::s_loadFarClipLimit;
+
 // STATIC: 0x00ADEEE0
 int32_t World::s_texCacheDirty = 1;
 
@@ -1370,9 +1373,17 @@ void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, in
         StreamingSetMapId(zoneID);
     }
 
+    // Custom: a capped load covers only the near area; the next frames' areas of interest stream the rest
+    float farClip = World::s_farClip;
+
+    if (World::s_loadFarClipLimit > 0.0f && World::s_loadFarClipLimit < farClip) {
+        World::s_farClip = World::s_loadFarClipLimit;
+    }
+
     World::PrepareAreaOfInterest(*position);
     CWorld::gbChunkRectOld = CWorld::gbChunkRect;
     CMap::Load(mapName, zoneID);
+    World::s_farClip = farClip;
 
     // Custom: real-time exterior shadows off on maps listed in bakedShadowMaps, back on elsewhere
     if (CWorldParam::cvar_extShadowQuality) {

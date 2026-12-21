@@ -1138,7 +1138,12 @@ static int32_t SeamlessRelocate(const void* data, void* param) {
         at.z += s_relocateDz;
 
         if (s_relocateDz != 0.0f) {
+            // Only the shaft around the player loads before play goes on (it must be solid underfoot); the far
+            // caverns stream in afterwards instead of holding the game for seconds
+            World::s_loadFarClipLimit = 100.0f;
             SoftSwapRun(map, at, false, false, "relocate+lift");
+            World::s_loadFarClipLimit = 0.0f;
+            CMap::s_noBlockUntil = OsGetAsyncTimeMs() + 5000;
         } else {
             s_softSwapFrameChange = true;
             SoftSwapRun(map, at, true, true, "relocate+shift");
