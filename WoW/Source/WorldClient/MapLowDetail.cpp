@@ -438,6 +438,10 @@ void CMap::BuildLowDetailGridIndices(uint16_t* holes, int32_t pass, CGxBuf* buf)
 // VERIFY: f803b515 manual
 // OFFSET: 0x007CC770
 void CMapLowDetail::Unload() {
+    // Custom: a seamless sea swap unloads without PurgeMaps, and a horizon vertex block points back at its area: detach
+    // them first, or a reused block writes into a freed area (heap corruption; Kalibro's b6b85a39)
+    this->Purge();
+
     for (uint32_t i = 0; i < 4096; i++) {
         if (this->m_areas[i]) {
             CMap::FreeAreaLow(this->m_areas[i]);

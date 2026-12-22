@@ -4985,6 +4985,74 @@ void CWorldScene::CullModelRecursive(CM2Model* model) {
     }
 }
 
+// Custom: with a long view (World::DetailFarClip short of the view distance) the horizon's land no longer hides in the
+// fog, and the WDL has no water: its sea tiles show the seabed and open ocean has no tiles at all. One sea-level plane
+// the size of the horizon fills both, in a darker, bluer fog colour, fogged like the horizon's land (RenderLowDetail);
+// land above sea level draws over it and the seabed under it. shortcut: flat at z 0 and one colour, so lakes and land
+// below sea level read as sea; use the zones' liquid levels and colours if that shows.
+static void RenderHorizonSea() {
+    if (World::DetailFarClip() >= World::s_farClip || !CWorldScene::sortTable.m_horizonChunkList.Head()) {
+        return;
+    }
+
+    DayNight::DNInfo* info = DayNight::GetInfo();
+    CImVector fog = info->m_fog.m_color;
+    CImVector sea(static_cast<uint8_t>(fog.b * 0.8f), static_cast<uint8_t>(fog.g * 0.65f), static_cast<uint8_t>(fog.r * 0.55f), 0xFF);
+    float reach = World::s_horizonFarClipScale * World::s_farClip;
+    float x = CWorldScene::s_activeWorldView.x;
+    float y = CWorldScene::s_activeWorldView.y;
+
+    CGxBuf* vertexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPC), 4);
+    CGxBuf* indexBuf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), 6);
+    CGxVertexPC* vertices = reinterpret_cast<CGxVertexPC*>(g_theGxDevicePtr->BufLock(vertexBuf));
+    uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(indexBuf));
+
+    if (vertices && indices) {
+        vertices[0].p = C3Vector(x - reach, y - reach, 0.0f);
+        vertices[1].p = C3Vector(x - reach, y + reach, 0.0f);
+        vertices[2].p = C3Vector(x + reach, y + reach, 0.0f);
+        vertices[3].p = C3Vector(x + reach, y - reach, 0.0f);
+
+        for (uint32_t i = 0; i < 4; i++) {
+            vertices[i].c = sea;
+        }
+
+        static const uint16_t quad[6] = { 0, 1, 2, 0, 2, 3 };
+        memcpy(indices, quad, sizeof(quad));
+    }
+
+    g_theGxDevicePtr->BufUnlock(vertexBuf, 0);
+    vertexBuf->m_hasData = 1;
+    g_theGxDevicePtr->BufUnlock(indexBuf, 0);
+    indexBuf->m_hasData = 1;
+
+    if (!vertices || !indices) {
+        return;
+    }
+
+    g_theGxDevicePtr->RsPush();
+    GxRsSet(GxRs_Fog, 1);
+    GxRsSet(GxRs_DepthTest, 3);
+    GxRsSet(GxRs_FogStart, 0.0f);
+    GxRsSet(GxRs_FogEnd, World::s_farClip * 1.45f);
+    GxRsSet(GxRs_FogColor, *reinterpret_cast<int32_t*>(&fog));
+    GxRsSet(GxRs_Lighting, 0);
+    GxRsSet(GxRs_Culling, 0);
+
+    GxPrimVertexPtr(vertexBuf, GxVBF_PC);
+    g_theGxDevicePtr->PrimIndexPtr(indexBuf);
+
+    CGxBatch batch;
+    batch.m_primType = GxPrim_Triangles;
+    batch.m_start = 0;
+    batch.m_count = 6;
+    batch.m_minIndex = 0;
+    batch.m_maxIndex = 3;
+    g_theGxDevicePtr->Draw(&batch, 1);
+
+    g_theGxDevicePtr->RsPop();
+}
+
 // VERIFY: 545e3065 manual
 // OFFSET: 0x00795F80
 void CWorldScene::RenderHorizon() {
@@ -5004,6 +5072,9 @@ void CWorldScene::RenderHorizon() {
     C44Matrix world;
     world.Translate(C3Vector(-CWorldScene::s_activeWorldView.x, -CWorldScene::s_activeWorldView.y, -CWorldScene::s_activeWorldView.z));
     g_theGxDevicePtr->XformPushAndSet(GxXform_World, world);
+
+    // Custom: the sea under a long view's horizon (RenderHorizonSea)
+    RenderHorizonSea();
 
     CMapAreaLow* nextArea;
 
