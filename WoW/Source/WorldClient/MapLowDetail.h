@@ -47,6 +47,9 @@ class CMapLowDetail {
     /* 0014 */ uint32_t* m_areaOffsets;
     /* 0018 */ CMapAreaLow* m_areas [4096];
     /* 4018 */ TSGrowableArray<CMapObjDef*> m_mapObjDefList;
+    // Custom: where a neighbouring frame's continent sits in the player's frame (CMap::s_lowDetail's neighbours, see
+    // MapLowDetail.cpp); zero for the map's own WDL. Appended: the members above keep the stock 32-bit offsets.
+    C3Vector m_shift;
 
     CMapLowDetail();
     void CullHorizonAreas(const C3Vector* pos);

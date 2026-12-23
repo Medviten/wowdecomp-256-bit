@@ -2086,7 +2086,20 @@ void CMap::PreUpdateAreas(bool addToScene) {
     int32_t minY = CWorld::gbChunkRect.minY >> 4;
     int32_t maxX = CWorld::gbChunkRect.maxX >> 4;
     int32_t entryCount = 0;
-    CMapAreaEntry* entries = static_cast<CMapAreaEntry*>(alloca(1024 * sizeof(CMapAreaEntry)));
+    // Custom: room for every loaded area plus every tile of the rect. Stock's fixed 1024 overran the stack once the
+    // streamed rect passed 32 x 32 tiles (streaming reaches up to twice the detail distance: 39 x 39 tiles at 5000)
+    static std::vector<CMapAreaEntry> s_entries;
+    size_t capacity = static_cast<size_t>(maxX - minX + 1) * static_cast<size_t>(maxY - minY + 1);
+
+    for (CMapBaseObjLink* counted = CMap::s_unk_ADFBEC.Head(); counted; counted = CMap::s_unk_ADFBEC.Next(counted)) {
+        capacity++;
+    }
+
+    if (s_entries.size() < capacity) {
+        s_entries.resize(capacity);
+    }
+
+    CMapAreaEntry* entries = s_entries.data();
 
     CMap::ClearChunkSortList();
     CMap::ProcessChunkLiquidUpdateList();

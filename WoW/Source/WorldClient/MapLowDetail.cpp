@@ -1,7 +1,11 @@
 #include "MapLowDetail.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "Engine/Source/Tempest/CMath.h"
@@ -16,6 +20,122 @@
 #include "Engine/Source/Gx/Gx.h"
 #include "WoW/Source/WorldClient/DayNight__DNInfo.h"
 #include "Engine/Source/Gx/CGxVertexPC.h"
+#include "WoW/Source/DB/DBClient/DBClient.h"
+
+// Custom: seamless continents (WHE F-164): the continents of the frames near the player's are drawn on the horizon,
+// shifted into the player's frame, so a continent across the sea shows long before its handoff instead of appearing
+// at it. World\Maps\SeamlessFrames.txt (seamless_seas.py) holds "wrap <columns> <rows>", then "<map> <column> <row>":
+// each map's frame offset in the atlas, in ADT tiles, continents first. These belong to CMap::s_lowDetail: its Load,
+// Purge, Unload and CullHorizonAreas handle them too.
+static const uint32_t MAX_LOW_DETAIL_NEIGHBORS = 24;
+static CMapLowDetail s_neighbors[MAX_LOW_DETAIL_NEIGHBORS];
+static uint32_t s_neighborCount;
+
+// d across a wrap of `period` tiles: the copy nearest 0
+static int32_t WrapNearest(int32_t d, int32_t period) {
+    if (period <= 0) {
+        return d;
+    }
+
+    d = ((d % period) + period) % period;
+    return d > period / 2 ? d - period : d;
+}
+
+// shortcut: picks the neighbours by the view distance at map load, so a far clip raised later shows no more of them
+// until the next map change (a reload on SetFarClip would fix that).
+static void LoadNeighbors() {
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile("World\\Maps\\SeamlessFrames.txt", &file) || !file) {
+        return;
+    }
+
+    std::string text(SFileGetFileSize(file, nullptr), '\0');
+    uint32_t read = 0;
+    SFileReadFile(file, text.data(), static_cast<uint32_t>(text.size()), &read, nullptr, 0);
+    SFileCloseFile(file);
+    text.resize(read);
+
+    struct Frame {
+        int32_t map;
+        int32_t column;
+        int32_t row;
+    };
+
+    std::vector<Frame> frames;
+    int32_t wrapColumns = 0;
+    int32_t wrapRows = 0;
+    const char* p = text.c_str();
+    int32_t used = 0;
+
+    if (std::sscanf(p, " wrap %d %d%n", &wrapColumns, &wrapRows, &used) == 2) {
+        p += used;
+    }
+
+    for (Frame f; std::sscanf(p, " %d %d %d%n", &f.map, &f.column, &f.row, &used) == 3; p += used) {
+        frames.push_back(f);
+    }
+
+    const Frame* own = nullptr;
+
+    for (const Frame& f : frames) {
+        if (f.map == s_mapId) {
+            own = &f;
+            break;
+        }
+    }
+
+    if (!own) {
+        return;
+    }
+
+    // frames whose 64 x 64 tiles come within the horizon's reach of the player's frame
+    int32_t reach = static_cast<int32_t>(World::s_horizonFarClipScale * World::s_farClip / 533.33331f) + 1;
+    std::vector<std::pair<int32_t, int32_t>> seen = { { 0, 0 } };
+
+    for (const Frame& f : frames) {
+        if (s_neighborCount >= MAX_LOW_DETAIL_NEIGHBORS) {
+            break;
+        }
+
+        int32_t dc = WrapNearest(f.column - own->column, wrapColumns);
+        int32_t dr = WrapNearest(f.row - own->row, wrapRows);
+
+        // one WDL a frame: a continent's sea map shares its frame (and a copy of its WDL)
+        if (std::find(seen.begin(), seen.end(), std::make_pair(dc, dr)) != seen.end()) {
+            continue;
+        }
+
+        if (std::max(std::abs(dc), std::abs(dr)) - 64 > reach) {
+            continue;
+        }
+
+        MapRec* rec = g_mapDB.GetRecord(f.map);
+
+        if (!rec) {
+            continue;
+        }
+
+        seen.emplace_back(dc, dr);
+        CMapLowDetail& detail = s_neighbors[s_neighborCount];
+        // atlas columns run along world -y, rows along world -x (as the sea maps' WorldMapTransforms)
+        detail.m_shift = C3Vector(static_cast<float>(-dr) * 533.33331f, static_cast<float>(-dc) * 533.33331f, 0.0f);
+        char path[256];
+        SStrPrintf(path, sizeof(path), "World\\Maps\\%s", rec->m_directory);
+        detail.Load(path, rec->m_directory);
+        bool any = detail.m_mapObjDefCount != 0;
+
+        for (uint32_t i = 0; i < 4096 && !any; i++) {
+            any = detail.m_areas[i] != nullptr;
+        }
+
+        if (any) {
+            s_neighborCount++;
+        } else {
+            detail.Unload(); // an open sea's empty WDL
+        }
+    }
+}
 
 // VERIFY: 3763adce auto
 // OFFSET: 0x007C06E0
@@ -57,13 +177,21 @@ void CMapLowDetail::Purge() {
             this->m_areas[i]->m_block = nullptr;
         }
     }
+
+    // Custom: the seamless neighbours' horizon areas (LoadNeighbors)
+    if (this == &CMap::s_lowDetail) {
+        for (uint32_t i = 0; i < s_neighborCount; i++) {
+            s_neighbors[i].Purge();
+        }
+    }
 }
 
 // VERIFY: 3b80ddc7 manual
 // OFFSET: 0x007CC0B0
 void CMapLowDetail::CullHorizonAreas(const C3Vector* pos) {
-    float y = -(pos->y - 17066.666f);
-    float x = -(pos->x - 17066.666f) * 0.029999999f;
+    // Custom: in this WDL's own frame (m_shift: a seamless neighbour's place in the player's frame)
+    float y = -(pos->y - this->m_shift.y - 17066.666f);
+    float x = -(pos->x - this->m_shift.x - 17066.666f) * 0.029999999f;
     int32_t row = CMath::fint_(x - 0.5f);
     y = y * 0.029999999f;
     int32_t col = CMath::fint_(y - 0.5f);
@@ -111,6 +239,13 @@ void CMapLowDetail::CullHorizonAreas(const C3Vector* pos) {
 
         if (def->m_owner->m_isGroupLoaded && !CWorldScene::FrustumCull(&def->m_bbox) && !CWorldOcclusion::QueryVolumes(&def->m_sphere)) {
             CWorldScene::AddHorizonMapObjDef(def);
+        }
+    }
+
+    // Custom: the seamless neighbours' horizons (LoadNeighbors)
+    if (this == &CMap::s_lowDetail) {
+        for (uint32_t i = 0; i < s_neighborCount; i++) {
+            s_neighbors[i].CullHorizonAreas(pos);
         }
     }
 }
@@ -177,11 +312,12 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
                 area->m_index.x = x >> 4;
                 area->m_index.y = y >> 4;
 
-                float top = 17066.666f - static_cast<float>(y) * 33.333332f;
+                // Custom: + m_shift, a seamless neighbour's place in the player's frame (zero for the map's own WDL)
+                float top = 17066.666f - static_cast<float>(y) * 33.333332f + this->m_shift.x;
                 area->m_topLeft.x = top;
                 area->m_bbox.t.x = top;
 
-                float left = static_cast<float>(x) * -33.333332f + 17066.666f;
+                float left = static_cast<float>(x) * -33.333332f + 17066.666f + this->m_shift.y;
                 area->m_topLeft.y = left;
                 area->m_bbox.t.y = left;
                 area->m_bbox.t.z = static_cast<float>(maxHeight);
@@ -219,14 +355,15 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
         }
     }
 
-    C3Vector center(17066.666f, 17066.666f, 0.0f);
+    C3Vector center(17066.666f + this->m_shift.x, 17066.666f + this->m_shift.y, 0.0f); // Custom: + m_shift
     this->m_mapObjDefList.SetCount(this->m_mapObjDefCount);
 
     for (uint32_t i = 0; i < this->m_mapObjDefCount; i++) {
         SMMapObjDef* def = &this->m_mapObjDefs[i];
         CMapObjDef* mapObjDef = CMap::CreateMapObjDef(this->m_mapObjNames + this->m_mapObjNameOffsets[def->m_nameId], def, &center, false);
 
-        if (!CMap::s_isStreamingMode) {
+        // Custom: a seamless neighbour's WMOs stream in (CullHorizonAreas skips them until loaded)
+        if (!CMap::s_isStreamingMode && this == &CMap::s_lowDetail) {
             CMapObj* mapObj = mapObjDef->m_owner;
 
             if (!mapObj->m_isGroupLoaded) {
@@ -245,6 +382,11 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
 
         mapObjDef->m_refCount++;
         this->m_mapObjDefList.m_data[i] = mapObjDef;
+    }
+
+    // Custom: seamless continents' neighbours on the horizon
+    if (this == &CMap::s_lowDetail) {
+        LoadNeighbors();
     }
 }
 
@@ -464,5 +606,14 @@ void CMapLowDetail::Unload() {
     if (this->m_data) {
         SMemFree(this->m_data, nullptr, 0, 0);
         this->m_data = nullptr;
+    }
+
+    // Custom: the seamless neighbours go with the map's own WDL (LoadNeighbors)
+    if (this == &CMap::s_lowDetail) {
+        for (uint32_t i = 0; i < s_neighborCount; i++) {
+            s_neighbors[i].Unload();
+        }
+
+        s_neighborCount = 0;
     }
 }
