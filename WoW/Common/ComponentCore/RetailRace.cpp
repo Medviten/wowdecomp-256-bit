@@ -114,7 +114,7 @@ const std::map<uint32_t, uint32_t>& ForeverRaceMap() {
             }
             return result;
         }
-        // Custom: no fixed Forever races (Kalibro maps his races 52/53 here; ours are Alliance Dracthyr and Gnoll):
+        // Custom: no fixed Forever races (Kalibros maps his races 52/53 here; ours are Alliance Dracthyr and Gnoll):
         // retailRaces' "race=forever:<id>" entries name them (Skyborne 95/96 by default), see ForeverRace
         return result;
     }();
@@ -131,7 +131,7 @@ Retail::SourceKind RaceSource(uint32_t race) {
     return ForeverRaceMap().count(race) || ForeverRace(race) ? Retail::SourceKind::Forever : Retail::SourceKind::Retail;
 }
 
-// Custom: the races mapped to retail (or to Kalibro's Centaur / Slime Giant profiles) come from the retailRaces CVar,
+// Custom: the races mapped to retail (or to Kalibros's Centaur / Slime Giant profiles) come from the retailRaces CVar,
 // instead of WOW_RETAIL_RACES / Data\Retail\RetailRaces.csv and fixed race IDs
 static_assert(Retail::Centaur::Profile == CLIENT_RETAIL_CENTAUR && Retail::SlimeGiant::Profile == CLIENT_RETAIL_SLIME_GIANT);
 
@@ -145,7 +145,7 @@ uint32_t RetailRaceId(uint32_t race) {
     return ClientGetRetailRace(race);
 }
 
-// Custom: Kalibro's packed appearance codec (EsteriaAppearance, for his Vulpera/Highmountain/Earthen/Haranir/Mechagnome
+// Custom: Kalibros's packed appearance codec (EsteriaAppearance, for his Vulpera/Highmountain/Earthen/Haranir/Mechagnome
 // IDs) is not used: every mapped race keeps its whole look in the retail look payload (RetailLookWire.h)
 bool PackedRace(uint32_t) { return false; }
 bool EsteriaRetailChoice(CCharacterComponent*, uint32_t, uint32_t&) { return false; }
@@ -1166,7 +1166,7 @@ void SendCommit() {
     put(g_commit.activeForm, 1);
     payload.insert(payload.end(), g_commit.active.begin(), g_commit.active.end());
     payload.insert(payload.end(), g_commit.parked.begin(), g_commit.parked.end());
-    // Custom: sent directly on the realm connection (Kalibro's ExtensionMgr::SendClientMessage)
+    // Custom: sent directly on the realm connection (Kalibros's ExtensionMgr::SendClientMessage)
     if (!ClientServices::s_currentConnection) return;
     CDataStore msg;
     msg.Put(kFormLookRequest);
@@ -1815,7 +1815,7 @@ bool ApplyLook(CCharacterComponent* character, const CharacterRetailLook::Look& 
 
 }  // namespace
 
-// Custom: the housing merchant customizer saves the look a component holds (Kalibro's housing)
+// Custom: the housing merchant customizer saves the look a component holds (Kalibros's housing)
 bool RetailRaceCaptureLook(CCharacterComponent* character, CharacterRetailLook::Look& look) { return CaptureLook(character, look); }
 
 void RetailLookCreateFooter(CDataStore* packet) {

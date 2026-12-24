@@ -24,7 +24,7 @@
 #include <vector>
 #include "Engine/Source/Retail/CascSource.h"
 
-// Custom: file type of a retail/<FileDataID> file, read and prepared in memory at open (after Kalibro's SFILE_RETAIL).
+// Custom: file type of a retail/<FileDataID> file, read and prepared in memory at open (after Kalibros's SFILE_RETAIL).
 // It reads like a memory file (type 5).
 static constexpr uint32_t SFILE_RETAIL = 6;
 #endif
@@ -451,7 +451,7 @@ int32_t STORMAPI SFile::SetFilePointer(SFileImpl* file, int32_t distance, int32_
 
     switch (file->m_type) {
 #if defined(WOWDECOMP_RETAIL_ASSETS)
-        // Custom: retail files are in memory; seek with range checks (Kalibro's SFILE_RETAIL)
+        // Custom: retail files are in memory; seek with range checks (Kalibros's SFILE_RETAIL)
         case SFILE_RETAIL: {
             int64_t move = distanceHigh ? (int64_t(*distanceHigh) * 0x100000000LL + uint32_t(distance)) : int64_t(distance);
             int64_t origin = method == 0 ? 0 : method == 1 ? file->m_position : file->m_size;
@@ -1112,7 +1112,7 @@ int32_t STORMAPI SFile::FileExistsEx(const char* name, uint32_t flags) {
     return System_SFile2::FindFile(name, path, sizeof(path), flags, &type, nullptr);
 }
 
-// Custom: whether a by-name open is a client table the retail source adds records to (Kalibro's ClientTables)
+// Custom: whether a by-name open is a client table the retail source adds records to (Kalibros's ClientTables)
 static bool RetailClientTable(SArchive* archive, const char* name) {
 #if defined(WOWDECOMP_RETAIL_ASSETS)
     return !archive && Retail::SourceForPath(name).HasClientTable(name);

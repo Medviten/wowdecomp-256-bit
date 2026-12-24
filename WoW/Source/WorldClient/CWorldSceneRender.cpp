@@ -43,7 +43,7 @@
 #include "WoW/Source/WorldClient/LiquidWaveManager.h"
 #include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
 
-// Custom: seamless continents (Kalibro's seamless ocean). oceanMaps lists the maps whose sea is at z 0 as
+// Custom: seamless continents (Kalibros's seamless ocean). oceanMaps lists the maps whose sea is at z 0 as
 // "map[:sibling]" (empty: World\Maps\SeamlessOcean.txt, which the sea maps' patch ships, in the same format);
 // the sibling is the other map of the same coordinate frame (a continent and its sea map), which the server hands
 // players to in the cells it owns. On those maps:

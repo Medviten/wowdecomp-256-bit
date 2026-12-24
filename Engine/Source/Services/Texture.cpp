@@ -1792,7 +1792,7 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* data) {
 
     PIXEL_FORMAT pixelFormat;
     EGxTexFormat gxTexFormat;
-    // Custom: raw BLP2 pixels (colour encoding 3) are BGRA even when the file keeps a DXT format hint (Kalibro's
+    // Custom: raw BLP2 pixels (colour encoding 3) are BGRA even when the file keeps a DXT format hint (Kalibros's
     // composed retail textures, imported files)
     TextureGetTextureFormats(pixelFormat, gxTexFormat,
         image.m_header.m_colorEncoding == 3 ? PIXEL_ARGB8888 : static_cast<PIXEL_FORMAT>(image.m_header.m_preferredFormat),
@@ -2303,7 +2303,7 @@ CTexture* TextureCreate(EGxTexTarget target, uint32_t width, uint32_t height, ui
     return reinterpret_cast<CTexture*>(HandleCreate(texture, "HTEXTURE"));
 }
 
-// Custom: a texture from an in-memory BLP (Kalibro's retail race layer composes character textures in memory)
+// Custom: a texture from an in-memory BLP (Kalibros's retail race layer composes character textures in memory)
 CTexture* TextureCreateFromBlpData(const char* name, CGxTexFlags texFlags, void* blpData) {
     CTexture* texture = new ("HTEXTURE", SLOG_OBJECT) CTexture;
     texture->m_gxTexFlags = texFlags;

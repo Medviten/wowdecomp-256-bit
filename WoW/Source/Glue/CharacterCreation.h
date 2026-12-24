@@ -55,7 +55,7 @@ class CCharacterCreation {
     static void RandomizeCharCustomization();
     static void ResetCharCustomizeInfo();
     static void SetCharacterFacing(float facing);
-    // Custom: creator camera zoom and pan (Kalibro)
+    // Custom: creator camera zoom and pan (Kalibros)
     static void ZoomCamera(float delta);
     static void PanCamera(float dx, float dy);
     static void ResetPanCamera();

@@ -1,6 +1,6 @@
-# Housing and garrison port (from Kalibro's Esteria)
+# Housing and garrison port (from Kalibros's Esteria)
 
-Started 2026-12-23. Source: Kalibro's `Kalibros-client` (wowdecomp fork) and `Kalibros-server` (EsteriaWoW) in
+Started 2026-12-23. Source: Kalibros's `Kalibros-client` (wowdecomp fork) and `Kalibros-server` (EsteriaWoW) in
 `D:\GitHub\References\Kalibros`. His design docs: `Kalibros-client/docs/housing/` (protocol.md is the wire format).
 Housing first, garrisons after (garrisons open from housing's Neighborhood window). 256-bit flavour only for now.
 

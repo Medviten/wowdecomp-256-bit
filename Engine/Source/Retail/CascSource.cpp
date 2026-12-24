@@ -23,7 +23,7 @@ namespace Retail {
 namespace {
 PackMissHandler packMissHandler = nullptr; // Custom: SetPackMissHandler
 
-// Custom (Kalibro's, for housing decor thumbnails): 3.3.5 draws only power-of-two textures (others show as the green
+// Custom (Kalibros's, for housing decor thumbnails): 3.3.5 draws only power-of-two textures (others show as the green
 // missing-texture fill); retail's decor thumbnails are 400 x 400 DXT. Copies mip 0's blocks into the top-left of the
 // next power-of-two canvas, padding with zero blocks and dropping the mip chain; the UI crops back with SetTexCoord.
 // Leaves anything else untouched.
@@ -644,7 +644,7 @@ bool CascSource::Read(const char* name, std::vector<uint8_t>& bytes, std::string
         if (!success) error = "Retail texture is not a supported BLP2 file";
         if (success) PadBlpToPowerOfTwo(bytes); // Custom: housing decor thumbnails are 400 x 400
     } else if (ext == ".wmo") {
-        // Custom: Kalibro's in-memory retail WMO adapter, for housing's WMO decor and house pieces (WHE F-181)
+        // Custom: Kalibros's in-memory retail WMO adapter, for housing's WMO decor and house pieces (WHE F-181)
         std::vector<uint8_t> prepared;
         if (IsWmoGroup(bytes)) {
             success = PrepareWmoGroup(bytes, prepared, error);

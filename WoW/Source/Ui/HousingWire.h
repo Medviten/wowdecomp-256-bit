@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-// Custom: Kalibro's housing wire format (WHE F-181), here WoW/Source/Ui/HousingWire.h.
+// Custom: Kalibros's housing wire format (WHE F-181), here WoW/Source/Ui/HousingWire.h.
 // Shared verbatim between the client (wowdecomp Extensions/Housing/src/HousingWire.h) and the server
 // (EsteriaWoW modules/mod-esteria-housing/src/HousingWire.h). Do not let the copies drift.
 // Little-endian integers, IEEE floats, NUL-terminated strings. docs/housing/protocol.md has the design.

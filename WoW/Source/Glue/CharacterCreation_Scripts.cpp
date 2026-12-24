@@ -640,7 +640,7 @@ static int32_t Script_RetailLoadExisting(lua_State* L) {
 // VERIFY: 8c236267 manual
 // OFFSET: 0x004E0B50
 static int32_t Script_CycleCharCustomization(lua_State* L) {
-    // Custom: GlueXML reaches the retail race options and the creator camera through string commands (Kalibro's EA_*
+    // Custom: GlueXML reaches the retail race options and the creator camera through string commands (Kalibros's EA_*
     // contract): EA_RETAIL, EA_COUNT, EA_GET, EA_SET, EA_CYCLE, EA_CHOICES, EA_CHOICE_NAME, EA_RANDOM, EA_PREVIEW_*,
     // EA_FORM_*, EA_ZOOM, EA_PAN, EA_PAN_RESET. Unknown commands return nothing.
     if (lua_type(L, 1) == LUA_TSTRING && !lua_isnumber(L, 1)) {

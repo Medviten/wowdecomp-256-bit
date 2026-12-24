@@ -386,7 +386,7 @@ class M2SkinProfile {
     /* 002C */ uint32_t m_boneCountMax;
 };
 
-// Custom (Kalibro's retail models): a section's full index start (M2SkinSection::IndexStart), validated against the
+// Custom (Kalibros's retail models): a section's full index start (M2SkinSection::IndexStart), validated against the
 // skin's index count; out of range level bits fall back to the 16-bit start.
 inline uint32_t M2WideIndexStart(const M2SkinSection* section, uint32_t totalIndices) {
     uint32_t wide = section->IndexStart();

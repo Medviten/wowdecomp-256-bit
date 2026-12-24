@@ -390,7 +390,7 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
     }
 }
 
-// Custom: a horizon vertex's grey from the WDL's slope and height (Kalibro's TerrainHorizon::Shade, b6b85a39), so the
+// Custom: a horizon vertex's grey from the WDL's slope and height (Kalibros's TerrainHorizon::Shade, b6b85a39), so the
 // horizon reads as land once its fog no longer covers it (RenderLowDetail). WDL stores 17x17 corners, then 16x16 cell
 // centers; edge corners use only their own height so neighbouring tiles agree.
 static int32_t LowDetailShade(const int16_t* heights, int32_t i) {
@@ -423,7 +423,7 @@ void CMap::RenderLowDetail(CMapAreaLow* area) {
     DayNight::DNInfo* info = DayNight::GetInfo();
     GxRsSet(GxRs_FogStart, 0.0f);
     // Custom: when full-detail terrain stops short of the view distance (World::DetailFarClip, Vulkan), the horizon
-    // fades into the fog out to 1.45 x the view distance instead of being all fog colour (Kalibro's b6b85a39)
+    // fades into the fog out to 1.45 x the view distance instead of being all fog colour (Kalibros's b6b85a39)
     float fogEnd = World::DetailFarClip() < World::s_farClip ? World::s_farClip * 1.45f : 1.0f;
     GxRsSet(GxRs_FogEnd, fogEnd);
     CImVector color = info->m_fog.m_color;
@@ -581,7 +581,7 @@ void CMap::BuildLowDetailGridIndices(uint16_t* holes, int32_t pass, CGxBuf* buf)
 // OFFSET: 0x007CC770
 void CMapLowDetail::Unload() {
     // Custom: a seamless sea swap unloads without PurgeMaps, and a horizon vertex block points back at its area: detach
-    // them first, or a reused block writes into a freed area (heap corruption; Kalibro's b6b85a39)
+    // them first, or a reused block writes into a freed area (heap corruption; Kalibros's b6b85a39)
     this->Purge();
 
     for (uint32_t i = 0; i < 4096; i++) {

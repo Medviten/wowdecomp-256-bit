@@ -10,7 +10,7 @@
 #include "Engine/Source/Model2/M2Scene.h"
 #include <cstdlib>
 
-// Custom (Kalibro's retail race layer): the Two Forms mirror, the form a Worgen or Dracthyr is not showing, standing
+// Custom (Kalibros's retail race layer): the Two Forms mirror, the form a Worgen or Dracthyr is not showing, standing
 // beside the selected character
 CCharacterComponent* CharacterSelectionDisplay::m_formMirror;
 

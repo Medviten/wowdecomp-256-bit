@@ -87,7 +87,7 @@ CNameGen CCharacterCreation::m_nameGen;
 // Custom: altered form preview (see CharacterCreation.h)
 CCharacterComponent* CCharacterCreation::m_alteredCharacter;
 int32_t CCharacterCreation::m_alteredFormAtFront;
-// Custom (Kalibro): creator camera zoom towards the face and pan (EA_ZOOM / EA_PAN in CycleCharCustomization)
+// Custom (Kalibros): creator camera zoom towards the face and pan (EA_ZOOM / EA_PAN in CycleCharCustomization)
 namespace {
 float s_creatorZoom = 0.0f;
 // Camera pan in view distances (right, up); the screen-relative drag keeps the grabbed point under the cursor.

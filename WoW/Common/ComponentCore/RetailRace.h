@@ -11,9 +11,9 @@ class CM2Model;
 struct lua_State;
 class CDataStore;
 
-// Custom (Kalibro's retail race layer, from his Esteria client): races taken 1:1 from the Retail client data (DB2
+// Custom (Kalibros's retail race layer, from his Esteria client): races taken 1:1 from the Retail client data (DB2
 // customization tables, model and textures from the shipped files, local CASC or the CDN). A race is mapped to a Retail
-// ChrRaces ID, or to Kalibro's Centaur / Slime Giant profiles, by the retailRaces CVar ("52=52,70=70,49=centaur").
+// ChrRaces ID, or to Kalibros's Centaur / Slime Giant profiles, by the retailRaces CVar ("52=52,70=70,49=centaur").
 // All functions return false/no-ops when the build has no Retail support or the race is not mapped.
 
 // True if the Wrath race id is mapped to a Retail race (no table access).

@@ -167,7 +167,7 @@ static bool FarClipLimitCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
-// Custom: terrainDetailDistance (Kalibro's, Kalibros-client b6b85a39) at least 300 yards; the terrain pools follow it.
+// Custom: terrainDetailDistance (Kalibros's, Kalibros-client b6b85a39) at least 300 yards; the terrain pools follow it.
 static bool TerrainDetailDistanceCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToFloat(value) < 300.0f) {
         ConsoleWrite("terrainDetailDistance must be at least 300.", DEFAULT_COLOR);

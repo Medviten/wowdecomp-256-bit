@@ -1,6 +1,6 @@
 # Retail races: plan
 
-Port Kalibro's retail race layer (`D:\GitHub\Kalibros-decomp`, branch `Esteria`, remote
+Port Kalibros's retail race layer (`D:\GitHub\Kalibros-decomp`, branch `Esteria`, remote
 `STRHercules/wowdecomp`) so chosen races use retail models with full retail customization, starting with
 Dracthyr. Both forks start at upstream `4119c4b`, so his changes are diffs against the code we started from.
 His design notes: `Kalibros-decomp/docs/retail-race-handoff.md`, `retail-casc.md`, `cdn-downloads.md`.
@@ -31,7 +31,7 @@ His design notes: `Kalibros-decomp/docs/retail-race-handoff.md`, `retail-casc.md
    Client wire side done here too: opcodes `SMSG_RETAIL_LOOK` 0x524, `CMSG_RETAIL_FORM_LOOK` 0x525,
    `SMSG_RETAIL_FORM_LOOK_ACK` 0x526 (`Net/Types.h`, routed by a side table in `NetClient.cpp` since they are
    past `NUM_MSG_TYPES`; registered on `RealmConnection`), `RLE1`/`RLP1` char-enum tails
-   (`RetailRaceEnumTail`), `RLK1` footer on create / customize / race / faction change. Kalibro's eye-effect and
+   (`RetailRaceEnumTail`), `RLK1` footer on create / customize / race / faction change. Kalibros's eye-effect and
    body-slider footers (`BSH1`, `BSE1`) are not sent.
 3. **Creator UI.** Our GlueXML panel for the retail options (his `EA_*` contract under our own names),
    choice names, random, preview. Done as `RetailRace_CharacterCreate.lua` in WHE-256-bit's

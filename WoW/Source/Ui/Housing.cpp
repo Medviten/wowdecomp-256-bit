@@ -37,7 +37,7 @@
 #include <string>
 #include <vector>
 
-// Custom: Kalibro's Esteria player housing (WHE F-181; his Extensions/Housing/src/Housing.cpp, ported without his
+// Custom: Kalibros's Esteria player housing (WHE F-181; his Extensions/Housing/src/Housing.cpp, ported without his
 // extension framework or his ships: the hooks below are called from GameUI, WorldFrame and GameUI_Scripts). The
 // server is mod-esteria-housing; the panel is WHE-common's EsteriaHousing addon. docs/housing-port-plan.md.
 

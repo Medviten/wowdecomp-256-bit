@@ -703,9 +703,9 @@ uint32_t ClientGetAlteredFormRace(uint32_t race) {
     return race < sizeof(s_alteredFormRace) ? s_alteredFormRace[race] : 0;
 }
 
-// Custom: retailRaces lists the races drawn with retail models and customization (Kalibro's retail race layer, builds
+// Custom: retailRaces lists the races drawn with retail models and customization (Kalibros's retail race layer, builds
 // with WOWDECOMP_RETAIL_ASSETS): "race=retail" pairs, where retail is a retail ChrRaces ID or "centaur"/"slimegiant" for
-// Kalibro's hand-built Centaur and Slime Giant, or "forever:<id>" for a race of the Forever source (wow_classic_beta,
+// Kalibros's hand-built Centaur and Slime Giant, or "forever:<id>" for a race of the Forever source (wow_classic_beta,
 // ForeverCasc.ini; e.g. Skyborne 95/96). Races not listed keep their stock models.
 static uint32_t s_retailRace[256];
 static bool s_foreverRace[256];

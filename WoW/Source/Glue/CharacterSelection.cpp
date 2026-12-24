@@ -443,7 +443,7 @@ void CCharacterSelection::EnumerateCharactersCallback(CHARACTER_INFO& info, void
     LoadAddOnEnableState(info.m_name);
 }
 
-// Custom (Kalibro's retail race layer): the gear loop of ShowCharacter, moved out so the Two Forms mirror can be
+// Custom (Kalibros's retail race layer): the gear loop of ShowCharacter, moved out so the Two Forms mirror can be
 // dressed too. Equips a character select model with the character's gear (also used for the second Two Forms model).
 void CCharacterSelection::DressComponent(const CHARACTER_INFO& info, CCharacterComponent* component) {
     for (uint32_t slot = 0; slot < 23; slot++) {
