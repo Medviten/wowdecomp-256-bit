@@ -101,6 +101,8 @@ void BodyShapeCreateFooter(CDataStore* packet, bool always);
 // player in view. Looks are kept by guid; a component applies its owner's look once per update.
 namespace CharacterRetailLook { struct Look; }
 void RetailLookCreateFooter(CDataStore* packet);
+// Custom: the look a component holds right now, as it would be saved (the housing merchant customizer).
+bool RetailRaceCaptureLook(CCharacterComponent* character, CharacterRetailLook::Look& look);
 void RetailRaceSetLook(uint64_t guid, const CharacterRetailLook::Look& look);
 // The form (an app::Form) a character's saved look names, 0 if unknown: the model to create for it.
 uint32_t RetailRaceLookForm(uint64_t guid);

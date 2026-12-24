@@ -31,6 +31,7 @@ add_library(RetailAssets STATIC
     "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/CascSource.cpp"
     "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/DecodedCache.cpp"
     "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/RetailModel.cpp"
+    "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/RetailWmo.cpp" # Custom: housing WMOs
     "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/RetailShader.cpp"
     "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/ClientTables.cpp"
     "${CMAKE_SOURCE_DIR}/Engine/Source/Retail/Db2.cpp"

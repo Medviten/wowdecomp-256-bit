@@ -62,6 +62,7 @@
 #include "WoW/Source/UIUtil/SmartScreenRect.h"
 #include "WoW/Source/UIUtil/Tooltip.h"
 #include "WoW/Source/Ui/BattlefieldInfo.h"
+#include "WoW/Source/Ui/Housing.h" // Custom: WHE F-181
 #include "WoW/Source/Ui/CGCooldown.h"
 #include "WoW/Source/Ui/CGQuestPOIFrame.h"
 #include "WoW/Source/Ui/CGWorldStateInfo.h"
@@ -2161,6 +2162,7 @@ void CGWorldFrame::RenderWorld(void* param) {
     PlayerNameUpdateWorldText();
     worldFrame->OnWorldRender();
     WorldTextRenderBatch();
+    CGHousing::RenderWorld(); // Custom: housing's placement handles, while the device holds the world camera (WHE F-181)
 
     g_theGxDevicePtr->XformSetProjection(projection);
     g_theGxDevicePtr->XformSetView(view);

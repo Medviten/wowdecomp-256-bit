@@ -8501,8 +8501,9 @@ float CGUnit_C::GetStandHeight() const {
 int32_t CGUnit_C::GetModelFileName(const char** name) const {
     // Custom: players of a race mapped to retail data (retailRaces) use the retail character model while they show their
     // native display (shapeshifts and morphs keep their stock models). Players in view start with m_displayId 0, which
-    // means "use the display field", like GetModelData.
-    if (this->m_obj->m_type & TYPEMASK_PLAYER) {
+    // means "use the display field", like GetModelData. Housing merchants (creatures with the mirror-image flag and a
+    // player race, Kalibro's housing) take the same path.
+    if ((this->m_obj->m_type & TYPEMASK_PLAYER) || ((this->m_unit->m_unitFieldFlags2 & 0x10) && this->m_unit->m_unitFieldBytes0[0])) {
         int32_t effectiveDisplay = this->m_displayId;
 
         if (!effectiveDisplay || this->m_unit->m_unitFieldNativedisplayid != this->m_unit->m_unitFieldDisplayid) {
@@ -24384,8 +24385,12 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
         data.m_model = this->m_worldModel;
         data.m_flags ^= (data.m_flags ^ (static_cast<uint32_t>(this->m_obj->m_guid == ClntObjMgrGetActivePlayer()) << 1)) & 0x2;
         data.m_model->m_refCount++;
-        CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_1);
+        // Custom: retail race options go beyond the stock ranges (housing merchants wear retail looks)
+        if (!RetailRaceMapped(data.m_preferences.m_raceID)) {
+            CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_1);
+        }
         this->m_characterComponent->Init(&data, nullptr);
+        RetailRaceBindOwner(this->m_characterComponent, this); // Custom: the look kept for this guid
 
         uint32_t itemDisplayId;
 
