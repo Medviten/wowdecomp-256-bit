@@ -11099,7 +11099,10 @@ int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t a2, int32_t a3) {
     CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
 
     if (!modelData) {
-        SErrDisplayAppFatalMessage("", "", 0);
+        // Custom: a display id this client's DBCs lack (an outdated or overridden patch) keeps the old collision box
+        // and logs it, instead of a fatal error whenever such a player comes into view
+        SysMsgPrintf(STATUS_ERROR, 2, "Player native display %d has no CreatureDisplayInfo/CreatureModelData record.", this->m_unit->m_unitFieldNativedisplayid);
+        return 1;
     }
 
     float modelScale;
