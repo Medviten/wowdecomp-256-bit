@@ -1734,7 +1734,12 @@ static void OpenArchives() {
 
     int32_t priority = 64;
     uint32_t slot = 0;
-    s_archiveHandles.SetCount(64);
+    // Custom: room for every slot this function can fill, instead of 64: each patch takes one, plus one per
+    // locale archive it holds (OpenPathAsArchive below), and s_archives up to three times. 36 patches overran
+    // the 64 and crashed at startup. Trimmed to the slots used by the SetCount(slot) at the end.
+    const uint32_t archiveCount = sizeof(s_archives) / sizeof(s_archives[0]);
+    uint32_t slotCount = patches.m_files.Count() * (1 + archiveCount) + 3 * archiveCount;
+    s_archiveHandles.SetCount(slotCount > 64 ? slotCount : 64);
 
     for (uint32_t i = patches.m_files.Count(); i; i--) {
         if (SFile::OpenArchive(patches.m_files[i - 1], priority, 0xC00, &s_archiveHandles[slot])) {
