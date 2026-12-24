@@ -65,7 +65,7 @@ static int32_t Script_SetHeroTalentClass(lua_State* L) {
 
     int32_t classId = lua_tointeger(L, 1);
 
-    if (classId >= 1 && classId <= 11 && classId != 10) {
+    if (classId >= 1 && classId <= 11) {
         CGTalentInfo::m_heroTalentClass = classId;
     }
 

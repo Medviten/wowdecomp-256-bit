@@ -25,9 +25,9 @@
 #include "Engine/Source/FrameXML/LoadXML.h"
 
 // STATIC: 0x00A394B0
-// Custom: WHE F-100, class 10 (Hero) can take every role. WHE F-172, class 12 (Demon Hunter) tanks or deals damage.
+// Custom: WHE F-100, class 15 (Hero) can take every role. WHE F-172, class 12 (Demon Hunter) tanks or deals damage.
 // Room for class ids up to 31 (the server's MAX_CLASSES 32); classes without an entry take no role.
-static const uint8_t s_classRoles[31] = { 0x0B, 0x0F, 0x09, 0x09, 0x0D, 0x0B, 0x0D, 0x09, 0x09, 0x0F, 0x0F, 0x0B };
+static const uint8_t s_classRoles[31] = { 0x0B, 0x0F, 0x09, 0x09, 0x0D, 0x0B, 0x0D, 0x09, 0x09, 0x00, 0x0F, 0x0B, 0x00, 0x00, 0x0F };
 
 // STATIC: 0x00ACDD6C
 static int32_t s_joinAttempts;

@@ -148,9 +148,9 @@ static int32_t s_spellPctModifiers[96][31];
 // STATIC: 0x00D3C658
 static int32_t s_spellFlatModifiers[96][31];
 
-// Custom: WHE F-100. A Hero (class 10) holds modifiers from every class's talents, but a mask bit only means something
+// Custom: WHE F-100. A Hero (class 15) holds modifiers from every class's talents, but a mask bit only means something
 // within one spell family, so its totals are kept per family. Its packets carry the family in a trailing field.
-static const int32_t HERO_CLASS_ID = 10;
+static const int32_t HERO_CLASS_ID = 15;
 static const uint32_t HERO_MOD_FAMILIES = 40;
 static bool s_heroModifiers;
 static int32_t s_heroPctModifiers[HERO_MOD_FAMILIES][96][31];
