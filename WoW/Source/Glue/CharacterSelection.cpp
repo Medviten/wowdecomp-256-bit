@@ -769,10 +769,23 @@ void CCharacterSelection::SaveCharacterOrder() {
     }
 
     std::string guids;
+    std::vector<uint64_t> listed;
 
     for (uint32_t i = 0; i < CCharacterSelection::s_characterList.Count(); i++) {
-        guids += std::to_string(CCharacterSelection::s_characterList[i].m_characterInfo.m_guid.m_guid);
+        listed.push_back(CCharacterSelection::s_characterList[i].m_characterInfo.m_guid.m_guid);
+        guids += std::to_string(listed.back());
         guids += ' ';
+    }
+
+    // The saved guids not in this list belong to the realm's other accounts on this machine: keep their order after ours
+    std::istringstream saved(ReadRealmLine(s_characterOrderFile, realm));
+    uint64_t guid;
+
+    while (saved >> guid) {
+        if (std::find(listed.begin(), listed.end(), guid) == listed.end()) {
+            guids += std::to_string(guid);
+            guids += ' ';
+        }
     }
 
     WriteRealmLine(s_characterOrderFile, realm, guids);
