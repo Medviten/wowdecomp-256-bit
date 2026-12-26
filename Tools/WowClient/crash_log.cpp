@@ -169,6 +169,24 @@ static int CrtReportHook(int type, char* message, int* returnValue) {
     return TRUE;
 }
 
+// Whether the command line has the word -console (or /console), any case.
+static bool HasConsoleSwitch() {
+    for (const char* at = GetCommandLineA(); at && *at;) {
+        while (*at == ' ' || *at == '\t' || *at == '"') {
+            at++;
+        }
+        const char* end = at;
+        while (*end && *end != ' ' && *end != '\t' && *end != '"') {
+            end++;
+        }
+        if (end - at == 8 && (*at == '-' || *at == '/') && _strnicmp(at + 1, "console", 7) == 0) {
+            return true;
+        }
+        at = end;
+    }
+    return false;
+}
+
 static struct CrashLogInit {
     CrashLogInit() {
         GetModuleFileNameA(nullptr, s_logPath, sizeof(s_logPath));
@@ -181,7 +199,9 @@ static struct CrashLogInit {
         DeleteFileA(s_logPath);
         s_logFile = CreateFileA(s_logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 
-        if (AllocConsole()) {
+        // Only with -console (the client's own developer console switch, Client.cpp): players got a second window at
+        // every start. The log file above is written either way. Runs before the client parses its command line.
+        if (HasConsoleSwitch() && AllocConsole()) {
             SetConsoleTitleA("WowClient");
             s_console = CreateFileA("CONOUT$", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
         }
