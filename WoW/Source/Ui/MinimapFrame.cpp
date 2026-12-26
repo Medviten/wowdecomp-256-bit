@@ -937,10 +937,13 @@ void MinimapSetSpiritHealerPOI(float x, float y) {
 // Custom: "<wmo>_<group>" (wmo as s_mapObjName, lower case) -> the md5 name of one of that group's minimap quads,
 // filled from md5translate.trs. In a WMO group with no quads (MoP WMOs on the Wandering Isle and Pandaria, Stormwind's
 // roads, buildings whose minimaps are missing) the indoor minimap is all black, so MinimapUpdate keeps the terrain
-// minimap there instead; this replaces flagging such groups 0x20 in WMOAreaTable.dbc
+// minimap there instead (unless a neighbouring group's quads cover the spot, see MinimapMapObjHasTextures); this
+// replaces flagging such groups 0x20 in WMOAreaTable.dbc
 static std::unordered_map<std::string, std::string> s_mapObjMinimapTextures;
 static int32_t s_mapObjTexturesHash;
 static int32_t s_mapObjTexturesGroup;
+static int32_t s_mapObjTexturesCellX;
+static int32_t s_mapObjTexturesCellY;
 static bool s_mapObjTexturesChecked;
 static bool s_mapObjTexturesFound;
 
@@ -974,15 +977,23 @@ static void MinimapNoteMapObjTexture(const char* source, const char* md5Name) {
     s_mapObjMinimapTextures.emplace(name, md5Name);
 }
 
-// Custom: see s_mapObjMinimapTextures; checked once per WMO group
-static bool MinimapMapObjHasTextures(CMapEntity* entity, int32_t wmoHash, int32_t groupNum) {
-    if (s_mapObjTexturesChecked && s_mapObjTexturesHash == wmoHash && s_mapObjTexturesGroup == groupNum) {
+// Custom: see s_mapObjMinimapTextures. True when a group under the player has minimap textures: the indoor minimap
+// draws the quads of the groups around the current one too, so a group without its own (Dalaran's streets) still shows
+// the city. Checked again on a new WMO group or 16-yard cell.
+// shortcut: the check looks only at the player's spot, not the whole zoom radius, upgrade if edges show black
+static bool MinimapMapObjHasTextures(CMapEntity* entity, int32_t wmoHash, int32_t groupNum, const C3Vector* position, int32_t inside, uint8_t indoorArea) {
+    int32_t cellX = static_cast<int32_t>(std::floor(position->x / 16.0f));
+    int32_t cellY = static_cast<int32_t>(std::floor(position->y / 16.0f));
+
+    if (s_mapObjTexturesChecked && s_mapObjTexturesHash == wmoHash && s_mapObjTexturesGroup == groupNum && s_mapObjTexturesCellX == cellX && s_mapObjTexturesCellY == cellY) {
         return s_mapObjTexturesFound;
     }
 
     s_mapObjTexturesChecked = true;
     s_mapObjTexturesHash = wmoHash;
     s_mapObjTexturesGroup = groupNum;
+    s_mapObjTexturesCellX = cellX;
+    s_mapObjTexturesCellY = cellY;
     s_mapObjTexturesFound = false;
 
     const char* fileName = nullptr;
@@ -999,15 +1010,41 @@ static bool MinimapMapObjHasTextures(CMapEntity* entity, int32_t wmoHash, int32_
         name.resize(extension);
     }
 
-    char group[16];
-    SStrPrintf(group, sizeof(group), "_%03d", groupNum);
-    name += group;
-    auto found = s_mapObjMinimapTextures.find(name);
+    auto groupHasTextures = [&](int32_t group) {
+        char suffix[16];
+        SStrPrintf(suffix, sizeof(suffix), "_%03d", group);
+        auto found = s_mapObjMinimapTextures.find(name + suffix);
 
-    if (found != s_mapObjMinimapTextures.end()) {
+        if (found == s_mapObjMinimapTextures.end()) {
+            return false;
+        }
+
         char path[260];
         SStrPrintf(path, sizeof(path), "%s\\%s", s_minimapTexturePath, found->second.c_str());
-        s_mapObjTexturesFound = SFile::FileExistsInArchives(path) != 0;
+        return SFile::FileExistsInArchives(path) != 0;
+    };
+
+    if (groupHasTextures(groupNum)) {
+        s_mapObjTexturesFound = true;
+        return true;
+    }
+
+    // The quads of every group reachable from this one whose box covers the player, as the indoor minimap gathers them
+    float radius = s_indoorZoomRadius[s_indoorZoom];
+    CAaBox box;
+    box.b = C3Vector(position->x - 1.0f, position->y - 1.0f, position->z - radius * 1.5f);
+    box.t = C3Vector(position->x + 1.0f, position->y + 1.0f, position->z + radius);
+    MINIMAPQUADINFO* buffer = static_cast<MINIMAPQUADINFO*>(alloca(256 * sizeof(MINIMAPQUADINFO)));
+    TSStackArray<MINIMAPQUADINFO> quads(buffer, 0, 0);
+    World::QueryMapObjMinimap(entity, &box, &quads, 256, inside != 0, indoorArea);
+
+    for (uint32_t i = 0; i < quads.m_count; i++) {
+        int32_t group = quads.m_data[i].m_groupId;
+
+        if (group != groupNum && (i == 0 || group != quads.m_data[i - 1].m_groupId) && groupHasTextures(group)) {
+            s_mapObjTexturesFound = true;
+            break;
+        }
     }
 
     return s_mapObjTexturesFound;
@@ -1657,8 +1694,9 @@ int32_t MinimapUpdate(CMapEntity* entity, int32_t mapId, const C3Vector* positio
         if (groupRec && (groupRec->m_flags & 0x20)) {
             inside = 0;
             s_mapObjIndoorArea = 0;
-        } else if ((outdoorArea || indoorArea || inside) && World::QueryMapObjIDs(entity, &wmoId, &wmoHash, &groupId) && MinimapMapObjHasTextures(entity, wmoHash, groupId)) {
-            // Custom: MinimapMapObjHasTextures, a WMO group without minimap textures keeps the terrain minimap
+        } else if ((outdoorArea || indoorArea || inside) && World::QueryMapObjIDs(entity, &wmoId, &wmoHash, &groupId) && MinimapMapObjHasTextures(entity, wmoHash, groupId, position, inside, s_mapObjIndoorArea)) {
+            // Custom: MinimapMapObjHasTextures, where no WMO group under the player has minimap textures the terrain
+            // minimap stays
             indoor->m_active = 1;
 
             if (wmoId != s_mapObjId || wmoHash != s_mapObjGroup) {
