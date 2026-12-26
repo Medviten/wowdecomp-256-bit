@@ -28,8 +28,17 @@ struct WowClientDB_RaceMasks<T, std::void_t<decltype(T::s_numRaceMasks)>> {
 // for the same table, in the same layout. They are found in the patch archives when these open (folder patches by
 // listing them, MPQs by their (listfile)) and in Data\DBFilesClient. The CVar extendedDBC turns them off. A row whose ID
 // is already loaded replaces it; any other row is added. Files apply by tier, then by name A-Z, so later ones win.
-// Tables without an ID column only gain rows. Lets one client keep stock DBCs and layer optional changes on top, e.g.
-// "SoundEntries.dbc1-ogg".
+// Tables without an ID column only gain rows, unless their record has SameKey(): then a row with the same key is
+// replaced. Lets one client keep stock DBCs and layer optional changes on top, e.g. "SoundEntries.dbc1-ogg".
+// Custom: true for a record with bool SameKey(const T&) const, the key a continuation row of a table without IDs
+// replaces by (see Merge).
+template <class T, class = void>
+struct DBContinuation_HasKey : std::false_type {};
+
+template <class T>
+struct DBContinuation_HasKey<T, std::void_t<decltype(std::declval<const T&>().SameKey(std::declval<const T&>()))>>
+    : std::true_type {};
+
 struct DBContinuationFile {
     SFileImpl* m_file;
     int32_t m_numRecords;
@@ -86,8 +95,23 @@ int32_t DBContinuations::Merge(T* rows, int32_t count, char* strings) {
             }
 
             if constexpr (T::s_generatedID) {
-                rec.m_generatedID = count;
-                new (&rows[count++]) T(rec);
+                int32_t same = -1;
+
+                if constexpr (DBContinuation_HasKey<T>::value) {
+                    for (int32_t j = 0; j < count && same < 0; j++) {
+                        if (rows[j].SameKey(rec)) {
+                            same = j;
+                        }
+                    }
+                }
+
+                if (same >= 0) {
+                    rec.m_generatedID = rows[same].m_generatedID;
+                    rows[same] = rec;
+                } else {
+                    rec.m_generatedID = count;
+                    new (&rows[count++]) T(rec);
+                }
             } else {
                 auto found = indexById.find(rec.m_id);
 

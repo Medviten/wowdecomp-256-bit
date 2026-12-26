@@ -22,6 +22,12 @@ class CharacterFacialHairStylesRec {
     ~CharacterFacialHairStylesRec();
     static const char* GetFilename();
     bool Read(SFileImpl* file, const char* stringBuffer);
+
+    // Custom: a continuation row replaces the style of the same race, sex and variation instead of adding one, so an
+    // optional patch (Project Reforged HD) can change existing styles (see DBContinuations::Merge).
+    bool SameKey(const CharacterFacialHairStylesRec& other) const {
+        return this->m_raceID == other.m_raceID && this->m_sexID == other.m_sexID && this->m_variationID == other.m_variationID;
+    }
 };
 
 #endif
