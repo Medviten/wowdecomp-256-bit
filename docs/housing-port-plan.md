@@ -40,7 +40,10 @@ Housing first, garrisons after (garrisons open from housing's Neighborhood windo
    update tick from the loading screen. Engine bits from his commits: WMO game-object scale (d4540a71), WMO shader
    clamp (5714f6de), housing merchants with retail looks (db7d3cd4, minus body shapes), `RetailWmo` + BLP padding in
    CascSource. Addon: `WHE-common/AddOns/EsteriaHousing` (Social micro-button art stands in for his house icon).
-4. Data: F-181 modpak (world SQL with ids checked against WHE, dbc SQL, maps 2735/2736/2783 terrain).
+4. Data: F-181 modpak (world SQL with ids checked against WHE, dbc SQL, maps 2735/2736/2783 terrain). **Done
+   2026-12-27** (WHE bb3d2020, `tools/races/housing_port.py`): decor displays 134000-139999, spawn guids 15300001+,
+   retail's zones with his flags, his loading screens 900-902; the character schema moved into the module's
+   `data/sql/db-characters` (the realm builds apply only world SQL). Not deployed, untested.
 5. Garrison: same shape (core hooks, module, client, F-182, DB2 loader, Draenor F-145 tie-in).
 
 ## Open
@@ -49,7 +52,7 @@ Housing first, garrisons after (garrisons open from housing's Neighborhood windo
   (25 flat tiles at z -2). His Map rows are instance type 1 with directories named by id, AreaTable 16105/16300/15524,
   loading screens 900-902: check them against our retail zone ports. His decor GameObjectDisplayInfo 60000-65999
   collides with F-161 Turtle World (51808-63187): shift +100000. His static spawn guids 9500000+ collide with F-161's:
-  move to 18100000+. Template entries 9500000-9509999, creature displays 977500+, models 2290300+, item 9500200,
+  move to a free block under 0xFFFFFF (AC stops the world past it, see legion_world_port.py; 18100000 is too high), picked when the data is built. Template entries 9500000-9509999, creature displays 977500+, models 2290300+, item 9500200,
   spells 9500100-9500102 are free in WHE.
 - Merchant body sliders don't show: our Unit_C has no body-shape apply for non-players.
 
