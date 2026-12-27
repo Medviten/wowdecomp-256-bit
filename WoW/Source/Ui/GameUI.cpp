@@ -80,6 +80,7 @@
 #include "WoW/Source/Ui/CGMinigameInfo.h"
 #include "WoW/Source/Ui/Archaeology.h" // Custom: WHE F-150
 #include "WoW/Source/Ui/Housing.h" // Custom: WHE F-181
+#include "WoW/Source/Ui/Garrison.h" // Custom: WHE F-182
 #include "WoW/Source/Ui/CGQuestPOIFrame.h"
 #include "WoW/Source/Ui/CGTabardCreationFrame.h"
 #include "WoW/Source/Ui/CGWorldStateInfo.h"
@@ -1910,6 +1911,7 @@ void CGGameUI::InitializeGame() {
     CGMinigameInfo::InitializeGame();
     CGArchaeology::InitializeGame(); // Custom: Cataclysm's archaeology (WHE F-150)
     CGHousing::InitializeGame(); // Custom: player housing (WHE F-181)
+    CGGarrison::InitializeGame(); // Custom: Draenor garrison (WHE F-182)
     CGArenaTeamInfo::InitializeGame();
     CGLookingForGroup::InitializeGame();
     CGPetitionInfo::InitializeGame();
@@ -7205,6 +7207,7 @@ void CGGameUI::ShutdownGame() {
     CGMinigameInfo::ShutdownGame();
     CGArchaeology::ShutdownGame(); // Custom: WHE F-150
     CGHousing::ShutdownGame(); // Custom: WHE F-181
+    CGGarrison::ShutdownGame(); // Custom: WHE F-182
     CGArenaTeamInfo::ShutdownGame();
     CGLookingForGroup::ShutdownGame();
     CGPetitionInfo::ShutdownGame();

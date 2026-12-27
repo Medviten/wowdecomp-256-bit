@@ -87,6 +87,7 @@
 #include "WoW/Source/Ui/CGMinigameInfo.h"
 #include "WoW/Source/Ui/Archaeology.h" // Custom: WHE F-150
 #include "WoW/Source/Ui/Housing.h" // Custom: WHE F-181
+#include "WoW/Source/Ui/Garrison.h" // Custom: WHE F-182
 #include "WoW/Source/Ui/CGQuestPOIFrame.h"
 #include "WoW/Source/Ui/CGTabardCreationFrame.h"
 #include "WoW/Source/Ui/CGWorldStateInfo.h"
@@ -6560,6 +6561,7 @@ void LoadScriptFunctions() {
     MinigameInfoRegisterScriptFunctions();
     ArchaeologyRegisterScriptFunctions(); // Custom: Cataclysm's archaeology API (WHE F-150)
     HousingRegisterScriptFunctions(); // Custom: player housing API (WHE F-181)
+    GarrisonRegisterScriptFunctions(); // Custom: Draenor garrison API (WHE F-182)
     KnowledgeBase_RegisterScriptFunctions();
     ItemSocketInfoRegisterScriptFunctions();
     PetitionVendorRegisterScriptFunctions();
@@ -6644,6 +6646,7 @@ void UnloadScriptFunctions() {
     MinigameInfoUnregisterScriptFunctions();
     ArchaeologyUnregisterScriptFunctions(); // Custom: WHE F-150
     HousingUnregisterScriptFunctions(); // Custom: WHE F-181
+    GarrisonUnregisterScriptFunctions(); // Custom: WHE F-182
     KnowledgeBase_UnregisterScriptFunctions();
     ItemSocketInfoUnregisterScriptFunctions();
     PetitionVendorUnregisterScriptFunctions();

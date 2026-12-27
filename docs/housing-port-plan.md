@@ -44,7 +44,14 @@ Housing first, garrisons after (garrisons open from housing's Neighborhood windo
    2026-12-27** (WHE bb3d2020, `tools/races/housing_port.py`): decor displays 134000-139999, spawn guids 15300001+,
    retail's zones with his flags, his loading screens 900-902; the character schema moved into the module's
    `data/sql/db-characters` (the realm builds apply only world SQL). Not deployed, untested.
-5. Garrison: same shape (core hooks, module, client, F-182, DB2 loader, Draenor F-145 tie-in).
+5. Garrison: same shape (core hooks, module, client, F-182, DB2 loader, Draenor F-145 tie-in). **Ported 2026-12-27**:
+   core hooks (azerothcore-wotlk-256-bit 45c974c6c: opcodes 0x54A-0x54C, owner-instance branch), module
+   `D:\GitHub\Modules\mod-esteria-garrison` (his 7 commits + 13d8924: Retail frame, `kGarrisonFrameX/Y` 0, Draenor =
+   F-145's 1116, Retail tiles 23,21 / 31,28, state sent at login, character schema in `data/sql/db-characters`), client
+   `WoW/Source/Ui/Garrison.cpp` (CVar `garrisonEnabled`, event 735, sends gated on the server having spoken), F-182
+   (`tools/races/garrison_port.py`: F-145's displays/zones used where shared, other clashes moved to 140000+/14000+;
+   the six maps' tiles in WHE-common `patch-Garrison.MPQ`, his addon and Blizzard_GarrisonUI art in `AddOns/`).
+   Not compiled, not deployed, untested.
 
 ## Open
 

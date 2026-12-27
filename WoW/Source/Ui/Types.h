@@ -1401,7 +1401,9 @@ enum UIErrors {
     EVENT(ESTERIA_HOUSING_PLOT, 731) \
     EVENT(ESTERIA_HOUSING_LAYOUT, 732) \
     EVENT(ESTERIA_HOUSING_NEIGHBORHOOD, 733) \
-    EVENT(ESTERIA_HOUSING_COMMERCE, 734)
+    EVENT(ESTERIA_HOUSING_COMMERCE, 734) \
+    /* Custom: Draenor garrison event (WHE F-182, see Garrison.h) */ \
+    EVENT(ESTERIA_GARRISON_STATE, 735)
 
 enum SCRIPT_EVENT {
 #define SCRIPT_EVENT_ENUM(name, index) SCRIPT_EVENT_##name = index,
@@ -1409,7 +1411,7 @@ enum SCRIPT_EVENT {
     SCRIPT_EVENTS(SCRIPT_EVENT_ENUM, SCRIPT_EVENT_ALIAS_ENUM)
 #undef SCRIPT_EVENT_ALIAS_ENUM
 #undef SCRIPT_EVENT_ENUM
-    NUM_SCRIPT_EVENTS = 735 // Custom: 722 in the stock client, the archaeology and housing events added
+    NUM_SCRIPT_EVENTS = 736 // Custom: 722 in the stock client, the archaeology, housing and garrison events added
 };
 
 enum BATTLENET_PRESENCE_FIELD {
