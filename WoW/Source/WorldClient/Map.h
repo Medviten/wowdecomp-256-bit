@@ -164,7 +164,7 @@ class CMap {
     static uint32_t version;
     static int32_t bPreload;
     static int32_t s_isStreamingMode;
-    // Custom: seamless continents (Kalibro's seamless ocean, mod-seamless-ocean). A seamless handoff swaps the terrain
+    // Custom: seamless continents (Kalibros's seamless ocean, mod-seamless-ocean). A seamless handoff swaps the terrain
     // to another map in place, with no loading screen: s_softSwap keeps the model and texture caches, s_softSwapNoWait
     // streams the new tiles in over the next frames instead of waiting, and s_softSwapAdopt keeps the parsed areas,
     // chunks, liquids and defs (the destination's tiles must be identical: all of them with s_softSwapKeepAll, else

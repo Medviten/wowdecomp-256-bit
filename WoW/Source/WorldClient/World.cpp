@@ -1350,7 +1350,7 @@ float World::ValidateFarClip(float farClip, int32_t mapID) {
 
 // Custom: the distance full-detail terrain streams to and its pools are sized for (PrepareAreaOfInterest,
 // CMapRenderChunk::UpdatePools); stock used the view distance. On Vulkan it stops at terrainDetailDistance and the
-// horizon (WDL, CMap::RenderLowDetail) draws the rest of the view distance, as in Kalibro's client (b6b85a39). Never
+// horizon (WDL, CMap::RenderLowDetail) draws the rest of the view distance, as in Kalibros's client (b6b85a39). Never
 // above 5000 on any device: the pools grow with its square (see FarClipLimitCallback).
 float World::DetailFarClip() {
     float clip = World::s_farClip;
@@ -2080,7 +2080,7 @@ void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
     float farZ = camera->m_farZ;
     float fov = camera->FOV();
     // Custom: when full detail stops short of the view distance (DetailFarClip), the horizon starts inside it, not at
-    // the far plane (Kalibro's b6b85a39). It draws in the depth range behind the scene, so nearer terrain covers it.
+    // the far plane (Kalibros's b6b85a39). It draws in the depth range behind the scene, so nearer terrain covers it.
     float nearZ = farZ - 50.0f;
     float detail = World::DetailFarClip();
 

@@ -969,7 +969,7 @@ static int32_t LoadNewWorld(const void* data, void* param) {
     return 1;
 }
 
-// Custom: seamless continents (Kalibro's seamless ocean, mod-seamless-ocean). A seamless handoff swaps the client's
+// Custom: seamless continents (Kalibros's seamless ocean, mod-seamless-ocean). A seamless handoff swaps the client's
 // terrain to another map in place: no loading screen, and the player object and camera stay. Logs\SoftSwap.log
 // records each one.
 static void SoftSwapLog(const char* text) {

@@ -394,7 +394,7 @@ int32_t CMap::bPreload = 1;
 // STATIC: 0x00CE0494
 int32_t CMap::s_isStreamingMode;
 
-// Custom: seamless continents (Kalibro's seamless ocean), see Map.h
+// Custom: seamless continents (Kalibros's seamless ocean), see Map.h
 bool CMap::s_softSwap;
 
 bool CMap::s_softSwapNoWait;
@@ -851,7 +851,7 @@ void CMap::Initialize() {
 
     CMap::lowDetailIndexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Dynamic, 0x1800, static_cast<EGxPoolHintBits>(0), "CMap::lowDetailIndexPool");
     CMap::lowDetailIndexBuf = g_theGxDevicePtr->BufCreate(CMap::lowDetailIndexPool, sizeof(uint16_t), 0xC00, 0);
-    // Custom: Vulkan's long views draw well over 100 horizon tiles; keep vertex blocks for them (Kalibro's b6b85a39)
+    // Custom: Vulkan's long views draw well over 100 horizon tiles; keep vertex blocks for them (Kalibros's b6b85a39)
     CMap::s_vbbList.Initialize(GxPoolTarget_Vertex, GxPoolUsage_Dynamic, 16, 0x221, g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan ? 256 : 24);
 
     CMap::lightHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CMapLight), 128, "WLIGHT", true));
@@ -3223,7 +3223,7 @@ static void UnionLog(int32_t mapId, int32_t sibling, const char* result) {
     }
 }
 
-// Custom: seamless continents' frame union (Kalibro's seamless ocean) (see CMap::s_unionSibling). Runs right after LoadWdt.
+// Custom: seamless continents' frame union (Kalibros's seamless ocean) (see CMap::s_unionSibling). Runs right after LoadWdt.
 void CMap::LoadUnion() {
     CMap::s_unionSibling = -1;
     int32_t sibling = SeamlessOceanSibling(s_mapId);
