@@ -720,6 +720,8 @@ void CVar::DeleteCharacterCVars() {
 
     while (var) {
         if ((var->m_flags & 0x1) && (var->m_flags & 0x30) == 0x20) {
+            // Custom: the CVar's console command keys on its name, which DeleteNode frees
+            ConsoleCommandUnregister(var->m_key.m_str);
             var = s_registeredCVars.DeleteNode(var);
         } else {
             var = s_registeredCVars.Next(var);
@@ -734,6 +736,8 @@ void CVar::DeleteAccountCVars() {
 
     while (var) {
         if ((var->m_flags & 0x1) && (var->m_flags & 0x30) == 0x10) {
+            // Custom: the CVar's console command keys on its name, which DeleteNode frees
+            ConsoleCommandUnregister(var->m_key.m_str);
             var = s_registeredCVars.DeleteNode(var);
         } else {
             var = s_registeredCVars.Next(var);
