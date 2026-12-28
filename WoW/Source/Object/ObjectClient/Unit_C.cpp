@@ -12652,6 +12652,12 @@ const char* CGUnit_C::GetUnitName(const char** realm, int32_t followOverride) {
 
             return name->m_name;
         }
+
+        // Custom: the player's own name is known from character select, before the name query is answered. Without this,
+        // $n in the first gossip or quest text (parsed once, never refreshed) stays "Unknown".
+        if (this->IsActivePlayer() && ClientServices::GetCharacterName()) {
+            return ClientServices::GetCharacterName();
+        }
     } else if (this->m_unit->m_unitFieldPetnumber) {
         WOWGUID requester = this->m_obj->m_guid;
         PetNameCache* pet = g_petNameCache.GetRecord(this->m_unit->m_unitFieldPetnumber, requester, NameQueryCallback, nullptr, true);
