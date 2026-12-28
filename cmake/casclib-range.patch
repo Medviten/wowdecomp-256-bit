@@ -1,0 +1,211 @@
+diff --git a/src/CascFiles.cpp b/src/CascFiles.cpp
+index 9e1e941..9b9c6b8 100644
+--- a/src/CascFiles.cpp
++++ b/src/CascFiles.cpp
+@@ -1283,11 +1283,21 @@ static DWORD HttpDownloadFile(
+             }
+         }
+ 
++        else
++        {
++            // wowdecomp: ask the server for the part only, then read it from its start
++            FileStream_SetHttpRange(pRemStream, *PtrByteOffset, cbReadSize);
++            PtrByteOffset = NULL;
++            dwErrCode = ERROR_SUCCESS;
++        }
++
+         // Shall we read something?
+         if((dwErrCode == ERROR_SUCCESS) && (cbReadSize != 0) && (pbFileData = CASC_ALLOC<BYTE>(cbReadSize)) != NULL)
+         {
++            ULONGLONG ZeroOffset = 0;
++
+             // Read all required data from the remote file
+-            if(FileStream_Read(pRemStream, PtrByteOffset, pbFileData, cbReadSize))
++            if(FileStream_Read(pRemStream, PtrByteOffset ? PtrByteOffset : &ZeroOffset, pbFileData, cbReadSize))
+                 dwErrCode = SaveLocalFile(szLocalName, pbFileData, cbReadSize);
+ 
+             // Free the data buffer
+@@ -1375,10 +1385,66 @@ DWORD FetchCascFile(
+     return dwErrCode;
+ }
+ 
++// wowdecomp: an archived file the storage lacks, downloaded alone (an HTTP Range request) as a loose file named by its
++// own EKey, instead of the whole 256 MB archive. Only for archives not already on disk; ERROR_FILE_NOT_FOUND otherwise.
++static bool ArchiveIsLocal(TCascStorage * hs, LPBYTE pbArchiveKey)
++{
++    LPCTSTR Roots[] = {hs->szDataPath, hs->szRootPath};
++
++    for(size_t i = 0; i < _countof(Roots); i++)
++    {
++        if(Roots[i] != NULL)
++        {
++            CASC_PATH<TCHAR> Path;
++
++            Path.Create(Roots[i], GetSubFolder(PathTypeData), NULL);
++            Path.AppendEKey(pbArchiveKey);
++            if(FileAlreadyExists(Path))
++                return true;
++        }
++    }
++    return false;
++}
++
++static DWORD FetchArchivedFileAlone(TCascStorage * hs, LPBYTE pbFileEKey, PCASC_ARCHIVE_INFO pArchiveInfo, CASC_PATH<TCHAR> & LocalPath)
++{
++    LPCTSTR szRoot = (hs->szDataPath != NULL) ? hs->szDataPath : hs->szRootPath;
++    LPCTSTR szCdnServers = hs->szCdnServers;
++    TCHAR szCdnServer[MAX_PATH] = _T("");
++    DWORD dwErrCode;
++
++    if(!(hs->dwFeatures & CASC_FEATURE_ONLINE) || szRoot == NULL || pArchiveInfo->EncodedSize == 0 || pArchiveInfo->EncodedSize == CASC_INVALID_SIZE)
++        return ERROR_FILE_NOT_FOUND;
++    if(ArchiveIsLocal(hs, pArchiveInfo->ArchiveKey))
++        return ERROR_FILE_NOT_FOUND;
++
++    LocalPath.Create(szRoot, GetSubFolder(PathTypeData), NULL);
++    LocalPath.AppendEKey(pbFileEKey);
++    LocalPath.AppendString(_T(".part"), false);
++    if(FileAlreadyExists(LocalPath))
++        return ERROR_SUCCESS;
++    if((dwErrCode = ForcePathExist(LocalPath, true)) != ERROR_SUCCESS)
++        return dwErrCode;
++
++    while((szCdnServers = ExtractCdnServerName(szCdnServer, _countof(szCdnServer), szCdnServers)) != NULL)
++    {
++        CASC_PATH<TCHAR> RemotePath(URL_SEP_CHAR);
++        ULONGLONG ByteOffset = pArchiveInfo->ArchiveOffs;
++
++        RemotePath.Create(szCdnServer, hs->szCdnPath, GetSubFolder(PathTypeData), NULL);
++        RemotePath.AppendEKey(pArchiveInfo->ArchiveKey);
++        dwErrCode = HttpDownloadFile(RemotePath, LocalPath, &ByteOffset, pArchiveInfo->EncodedSize, 0);
++        if(dwErrCode == ERROR_SUCCESS || dwErrCode == ERROR_NOT_ENOUGH_MEMORY)
++            return dwErrCode;
++    }
++    return ERROR_FILE_NOT_FOUND;
++}
++
+ DWORD FetchCascFile(TCascStorage * hs, CPATH_TYPE PathType, LPBYTE pbEKey, LPCTSTR szExtension, CASC_PATH<TCHAR> & LocalPath, PCASC_ARCHIVE_INFO pArchiveInfo)
+ {
+     PCASC_EKEY_ENTRY pEKeyEntry;
+     LPBYTE pbArchiveKey;
++    LPBYTE pbFileEKey = pbEKey;     // wowdecomp: the file's own (full) EKey
+     DWORD dwErrCode = ERROR_SUCCESS;
+ 
+     // Data files may be stored in archives, therefore we need to check
+@@ -1398,6 +1464,13 @@ DWORD FetchCascFile(TCascStorage * hs, CPATH_TYPE PathType, LPBYTE pbEKey, LPCTS
+ 
+             // Remap the path type to "data"
+             PathType = PathTypeData;
++
++            // wowdecomp: the file alone, read by the caller as a loose file (no archive key)
++            if(FetchArchivedFileAlone(hs, pbFileEKey, pArchiveInfo, LocalPath) == ERROR_SUCCESS)
++            {
++                memset(pArchiveInfo->ArchiveKey, 0, MD5_HASH_SIZE);
++                return ERROR_SUCCESS;
++            }
+         }
+         else
+         {
+diff --git a/src/common/FileStream.cpp b/src/common/FileStream.cpp
+index d0ac85d..c03bd48 100644
+--- a/src/common/FileStream.cpp
++++ b/src/common/FileStream.cpp
+@@ -676,9 +676,12 @@ static bool BaseHttp_Download(TFileStream * pStream)
+     CASC_BLOB FileData;
+     CASC_MIME Mime;
+     const char * request_mask = "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: Keep-Alive\r\n\r\n";
++    const char * range_mask = "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: Keep-Alive\r\nRange: bytes=%llu-%llu\r\n\r\n";
++    ULONGLONG rangeStart = pStream->Base.Socket.rangeStart;
++    DWORD rangeLength = pStream->Base.Socket.rangeLength;
+     char * server_response;
+     char * fileName = pStream->Base.Socket.fileName;
+-    char request[0x100];
++    char request[0x200];
+     size_t request_length = 0;
+     DWORD dwErrCode = ERROR_SUCCESS;
+ 
+@@ -699,7 +702,11 @@ static bool BaseHttp_Download(TFileStream * pStream)
+         }
+ 
+         // Send the request and receive decoded response
+-        request_length = CascStrPrintf(request, _countof(request), request_mask, fileName, pStream->Base.Socket.hostName);
++        if(rangeLength != 0 && (pStream->dwFlags & BASE_PROVIDER_MASK) == BASE_PROVIDER_HTTP)
++            request_length = CascStrPrintf(request, _countof(request), range_mask, fileName, pStream->Base.Socket.hostName,
++                                           rangeStart, rangeStart + rangeLength - 1);
++        else
++            request_length = CascStrPrintf(request, _countof(request), request_mask, fileName, pStream->Base.Socket.hostName);
+         server_response = pStream->Base.Socket.pSocket->ReadResponse(request, request_length, MimeResponse);
+         if(server_response != NULL)
+         {
+@@ -713,6 +720,22 @@ static bool BaseHttp_Download(TFileStream * pStream)
+                     pStream->Base.Socket.fileDataLength = FileData.cbData;
+                     pStream->Base.Socket.fileDataPos = 0;
+                     FileData.Reset();
++
++                    // wowdecomp: a server that ignored the Range header sent the whole file: keep only the range
++                    if(rangeLength != 0 && MimeResponse.http_code == 200)
++                    {
++                        if(rangeStart + rangeLength <= pStream->Base.Socket.fileDataLength)
++                        {
++                            memmove(pStream->Base.Socket.fileData, pStream->Base.Socket.fileData + rangeStart, rangeLength);
++                            pStream->Base.Socket.fileDataLength = rangeLength;
++                        }
++                        else
++                        {
++                            CASC_FREE(pStream->Base.Socket.fileData);
++                            pStream->Base.Socket.fileDataLength = 0;
++                            dwErrCode = ERROR_HANDLE_EOF;
++                        }
++                    }
+                 }
+             }
+ 
+@@ -727,6 +750,14 @@ static bool BaseHttp_Download(TFileStream * pStream)
+     return (dwErrCode == ERROR_SUCCESS);
+ }
+ 
++// wowdecomp: the next download of this HTTP stream asks for RangeLength bytes from RangeStart only; reads then
++// start at 0 in that range
++void FileStream_SetHttpRange(TFileStream * pStream, ULONGLONG RangeStart, DWORD RangeLength)
++{
++    pStream->Base.Socket.rangeStart = RangeStart;
++    pStream->Base.Socket.rangeLength = RangeLength;
++}
++
+ static bool BaseHttp_Open(TFileStream * pStream, LPCTSTR szFileName, DWORD dwStreamFlags)
+ {
+     PCASC_SOCKET pSocket;
+diff --git a/src/common/FileStream.h b/src/common/FileStream.h
+index d6aa879..2fa5ab2 100644
+--- a/src/common/FileStream.h
++++ b/src/common/FileStream.h
+@@ -178,6 +178,8 @@ union TBaseProviderData
+         char * fileName;                    // Name of the remote resource
+         size_t fileDataLength;              // Length of the file data, in bytes
+         size_t fileDataPos;                 // Current position in the data
++        ULONGLONG rangeStart;               // wowdecomp: with rangeLength, ask only for these bytes (Range header)
++        DWORD rangeLength;
+     } Socket;
+ };
+ 
+@@ -257,6 +259,7 @@ size_t FileStream_Prefix(LPCTSTR szFileName, DWORD * pdwProvider);
+ bool FileStream_SetCallback(TFileStream * pStream, STREAM_DOWNLOAD_CALLBACK pfnCallback, void * pvUserData);
+ 
+ bool FileStream_Read(TFileStream * pStream, ULONGLONG * pByteOffset, void * pvBuffer, DWORD dwBytesToRead);
++void FileStream_SetHttpRange(TFileStream * pStream, ULONGLONG RangeStart, DWORD RangeLength);   // wowdecomp
+ bool FileStream_Write(TFileStream * pStream, ULONGLONG * pByteOffset, const void * pvBuffer, DWORD dwBytesToWrite);
+ bool FileStream_SetSize(TFileStream * pStream, ULONGLONG NewFileSize);
+ bool FileStream_GetSize(TFileStream * pStream, ULONGLONG * pFileSize);
+diff --git a/src/common/Mime.cpp b/src/common/Mime.cpp
+index d3d975f..968737b 100644
+--- a/src/common/Mime.cpp
++++ b/src/common/Mime.cpp
+@@ -655,7 +655,7 @@ DWORD CASC_MIME::Load(char * data, CASC_MIME_RESPONSE & MimeResponse)
+     if(MimeResponse.http_presence == FieldPresencePresent)
+     {
+         // Avoid parsing of failed HTTP requests
+-        if(MimeResponse.http_code != 200)
++        if(MimeResponse.http_code != 200 && MimeResponse.http_code != 206)   // wowdecomp: 206, a Range answer
+             return ERROR_FILE_NOT_FOUND;
+ 
+         // Directly setup the root item

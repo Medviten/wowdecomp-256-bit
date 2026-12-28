@@ -6,9 +6,15 @@ if (NOT WOWDECOMP_CASCLIB_SOURCE_DIR)
         message(FATAL_ERROR "Retail assets require CMake 3.14+ or WOWDECOMP_CASCLIB_SOURCE_DIR")
     endif ()
     include(FetchContent)
+    find_package(Git REQUIRED)
+    # Custom: casclib-range.patch downloads a missing file alone (HTTP Range) instead of its whole 256 MB CDN archive.
+    # A checkout given in WOWDECOMP_CASCLIB_SOURCE_DIR needs it applied by hand.
     FetchContent_Declare(wow_casclib
         URL https://codeload.github.com/ladislav-zezula/CascLib/zip/38a34665624b8775bb875274b36191b21c38d97b
         URL_HASH SHA256=1b59deebc82a4eb75c6e9ef463a7644b22231a4b3b0657ad9afe0dd5205fee3f
+        # git apply inside another repository (a build folder in this checkout) silently skips the files: stop its search
+        PATCH_COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${FETCHCONTENT_BASE_DIR}"
+            "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${CMAKE_CURRENT_LIST_DIR}/casclib-range.patch"
     )
     FetchContent_GetProperties(wow_casclib)
     if (NOT wow_casclib_POPULATED)

@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Custom: patches applied to downloaded sources must keep their LF lines
+cmake/*.patch -text

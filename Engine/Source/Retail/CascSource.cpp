@@ -137,6 +137,8 @@ struct CascSource::Impl {
     std::map<std::string, Reference> dependencies;
     std::map<std::string, std::pair<std::shared_ptr<Model>, size_t>> models;
     std::map<std::string, uint32_t> cachedSizes;
+    // Custom: files the storage has no data for, and why; asking again would query every CDN server each time
+    std::map<std::string, std::string> misses;
     std::set<uint32_t> characterModels;
     std::map<uint32_t, HandItemAppearance> handItems;
     HandItemAppearance mainHandPreview;
@@ -239,17 +241,22 @@ struct CascSource::Impl {
         if (!cached.empty() && ReadDecodedCache(cached, bytes)) { ++stats.reused; return true; }
         // CascLib may satisfy a miss from its encoded disk cache or a local installation.
         // Do not claim every read is a network download.
+        const std::string missKey = (ref.id ? "id:" + std::to_string(ref.id) : "name:" + internal) + (lenient ? "/lenient" : "");
+        if (const auto miss = misses.find(missKey); miss != misses.end()) return Failure(error, miss->second.c_str());
         BusyNotice busy(kind == SourceKind::Forever ? "Forever: acquiring missing data" : "Retail: acquiring missing data", 1);
+        // Only "not found" is remembered: a network fault may pass
+        const auto missed = [&] { if (storage && GetCascError() == ERROR_FILE_NOT_FOUND) misses[missKey] = error; return false; };
         File file;
-        if (!OpenFile(ref, internal, file, error, lenient)) return false;
+        if (!OpenFile(ref, internal, file, error, lenient)) return missed();
         ULONGLONG size = 0;
-        if (!CascGetFileSize64(file.handle, &size)) return CascFailure(error, "Cannot get Retail file size");
+        if (!CascGetFileSize64(file.handle, &size)) { CascFailure(error, "Cannot get Retail file size"); return missed(); }
         if (size > 128 * 1024 * 1024) return Failure(error, "Retail file exceeds 128 MiB limit");
         bytes.resize(static_cast<size_t>(size));
         DWORD read = 0;
         if (size && (!CascReadFile(file.handle, bytes.data(), static_cast<DWORD>(size), &read) || read != size)) {
             bytes.clear();
-            return CascFailure(error, "Cannot read Retail file (missing data or encryption key)");
+            CascFailure(error, "Cannot read Retail file (missing data or encryption key)");
+            return missed();
         }
         if (!cached.empty() && !WriteDecodedCache(cached, bytes, error)) { bytes.clear(); return false; }
         ++stats.acquired;
