@@ -27,6 +27,8 @@ class CCharacterCreation {
     static TSFixedArray<ChrClassesRec*> m_classes;
     static int32_t m_existingCharacterIndex;
     static int32_t m_selectedClassID;
+    // Custom: the world phase a new character starts in (WHE F-193), 0 = the normal world
+    static uint8_t m_createPhase;
     static uint32_t m_raceIndex;
     static uint32_t m_prevSkinIndex;
     static uint32_t m_prevFaceIndex;

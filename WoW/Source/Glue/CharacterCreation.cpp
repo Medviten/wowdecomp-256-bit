@@ -40,6 +40,9 @@
 // STATIC: 0x00AC4220
 int32_t CCharacterCreation::m_selectedClassID = 1;
 
+// Custom: sent as CMSG_CHAR_CREATE's outfit byte
+uint8_t CCharacterCreation::m_createPhase = 0;
+
 // STATIC: 0x00AC4224
 int32_t CCharacterCreation::m_existingCharacterIndex = -1;
 
@@ -586,7 +589,8 @@ void CCharacterCreation::CreateCharacter(const char* name) {
     info.m_hairStyleID = static_cast<uint8_t>(CCharacterCreation::m_character->m_data.m_preferences.m_hairStyleId);
     info.m_facialHairStyleID = static_cast<uint8_t>(CCharacterCreation::m_character->m_data.m_preferences.m_facialHairId);
     info.m_faceID = static_cast<uint8_t>(CCharacterCreation::m_character->m_data.m_preferences.m_faceId);
-    info.m_outfitID = 0;
+    // Custom: was always 0; WHE F-193's servers read the byte as the world phase to start in
+    info.m_outfitID = CCharacterCreation::m_createPhase;
 
     if (guid && display) {
         uint32_t flags = display->m_characterInfo.m_customizeFlags;

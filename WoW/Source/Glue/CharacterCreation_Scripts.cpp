@@ -15,6 +15,7 @@
 #include "WoW/Source/DB/Rec/ChrRacesRec.h"
 #include "WoW/Source/DB/Rec/FactionGroupRec.h"
 #include "WoW/Source/DB/Rec/FactionTemplateRec.h"
+#include "WoW/Source/DB/Rec/MapRec.h"
 #include "WoW/Source/DB/Rec/SpellShapeshiftFormRec.h"
 #include "WoW/Source/Client.h"
 #include "WoW/Source/DB/Rec/CreatureDisplayInfoRec.h"
@@ -938,6 +939,41 @@ static int32_t Script_PaidChange_GetPreviousRaceIndex(lua_State* L) {
     return 1;
 }
 
+// Custom: SetCreatePhase(phase): the world phase the next created character starts in (WHE F-193), 0 = the normal world
+static int32_t Script_SetCreatePhase(lua_State* L) {
+    if (!lua_isnumber(L, 1)) {
+        luaL_error(L, "Usage: SetCreatePhase(phase)");
+        return 0;
+    }
+
+    CCharacterCreation::m_createPhase = static_cast<uint8_t>(lua_tointeger(L, 1));
+    return 0;
+}
+
+// Custom: IsMapInstalled(mapID): whether the realm's Map.dbc has the map and the client its files, so character
+// creation only offers the world phases (terrain swap maps) this client can show
+static int32_t Script_IsMapInstalled(lua_State* L) {
+    if (!lua_isnumber(L, 1)) {
+        luaL_error(L, "Usage: IsMapInstalled(mapID)");
+        return 0;
+    }
+
+    MapRec* mapRec = g_mapDB.GetRecord(static_cast<int32_t>(lua_tointeger(L, 1)));
+
+    if (mapRec && mapRec->m_directory) {
+        char path[260];
+        SStrPrintf(path, sizeof(path), "World\\Maps\\%s\\%s.wdt", mapRec->m_directory, mapRec->m_directory);
+
+        if (SFile::FileExists(path)) {
+            lua_pushnumber(L, 1.0);
+            return 1;
+        }
+    }
+
+    lua_pushnil(L);
+    return 1;
+}
+
 // STATIC: 0x00AC4228
 static FrameScript_Method s_scriptFunctions[] = {
     { "SetCharCustomizeFrame", &Script_SetCharCustomizeFrame },
@@ -972,6 +1008,8 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "SetCharacterCreateFacing", &Script_SetCharacterCreateFacing },
     { "GetRandomName", &Script_GetRandomName },
     { "CreateCharacter", &Script_CreateCharacter },
+    { "SetCreatePhase", &Script_SetCreatePhase },
+    { "IsMapInstalled", &Script_IsMapInstalled },
     { "CustomizeExistingCharacter", &Script_CustomizeExistingCharacter },
     { "PaidChange_GetPreviousRaceIndex", &Script_PaidChange_GetPreviousRaceIndex },
     { "PaidChange_GetCurrentRaceIndex", &Script_PaidChange_GetCurrentRaceIndex },
