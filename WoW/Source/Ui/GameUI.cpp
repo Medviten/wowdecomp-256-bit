@@ -6795,6 +6795,20 @@ int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, C
                 }
 
                 CMap::SetTerrainSwaps(swapMapIDs, baseMapIDs, count);
+
+                // The swaps of a map just loaded come before the player's object, whose first move can come before the
+                // next world update: the base map's ground would still be there, or no floor where a building differs
+                // (WHE F-193's Cataclysm starts). Load the swapped tiles now, buildings included
+                if (swapMapIDs[0] && CMap::bActive && !ClntObjMgrGetActivePlayerObj()) {
+                    AsyncFileReadWaitAll();
+                    CMap::bPreload = 1;
+                    CMap::PrepareUpdate(false);
+                    AsyncFileReadWaitAll();
+                    CMap::bPreload = 0;
+                    CWorld::status.m_prepareAll = 1;
+                    ClientTransferLog("terrain swaps loaded before the player: %u, first %u", count, swapMapIDs[0]);
+                }
+
                 CGWorldMap::RefreshPhaseMaps();
                 MinimapTerrainSwapsChanged();
             }
