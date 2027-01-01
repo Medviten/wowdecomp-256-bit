@@ -10439,7 +10439,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
 // OFFSET: 0x0073FCC0
 void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
     this->m_movementData.UpdateTransportStatus(create);
-    this->m_modelScale = this->GetModelScale(this->m_unit->m_unitFieldDisplayid);
+    this->m_modelScale = this->GetModelScale(this->GetLocalDisplayID()); // Custom: the size of the display drawn (raceCamouflage)
 
     if (!(this->m_obj->m_type & TYPEMASK_PLAYER)) {
         this->OnMoveUpdate(time, 1, 1);
@@ -15834,7 +15834,7 @@ void CGUnit_C::ApplyModelFade() {
 // OFFSET: 0x0072CBB0
 void CGUnit_C::UpdateModelScale(const CreatureModelDataRec* modelRec) {
     float oldScale = this->m_modelScale;
-    this->m_modelScale = this->GetModelScale(this->m_unit->m_unitFieldDisplayid);
+    this->m_modelScale = this->GetModelScale(this->GetLocalDisplayID()); // Custom: the size of the display drawn (raceCamouflage)
     float scale;
 
     if (modelRec) {

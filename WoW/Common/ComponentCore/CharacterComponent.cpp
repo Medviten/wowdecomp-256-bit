@@ -1665,6 +1665,8 @@ static void ComputeMipLevels(MipBits* src, MipBits* dst) {
     }
 }
 
+static CharacterFacialHairStylesRec* GetConditionalFacialHairStyle(CharacterPreferences* prefs);
+
 // VERIFY: 1f11ee93 manual
 // OFFSET: 0x004E9D50
 void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_CONTEXT context) {
@@ -1725,7 +1727,10 @@ void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_C
         }
     }
 
-    if (!ComponentValidateFacialFeature(CCharacterComponent::s_chrVarArray, CCharacterComponent::s_characterFacialHairStylesList, prefs.m_raceID, prefs.m_sexID, prefs.m_classId, prefs.m_hairColorId, prefs.m_facialHairId, context)) {
+    // Custom: the stock check passes an id one past the last, which has no style row and so no eye glow (a custom race's
+    // choices on a Night Elf, see raceCamouflage). NPCs (COMPONENT_CONTEXT_2) keep their stock look
+    if (!ComponentValidateFacialFeature(CCharacterComponent::s_chrVarArray, CCharacterComponent::s_characterFacialHairStylesList, prefs.m_raceID, prefs.m_sexID, prefs.m_classId, prefs.m_hairColorId, prefs.m_facialHairId, context)
+        || (context != COMPONENT_CONTEXT_2 && !GetConditionalFacialHairStyle(&prefs))) {
         int32_t numFeatures = CCharacterComponent::GetNumFacialFeaturesForHairColor(prefs.m_raceID, prefs.m_sexID, prefs.m_classId, prefs.m_hairColorId, context);
 
         if (numFeatures <= 0) {
