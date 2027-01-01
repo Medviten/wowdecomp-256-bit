@@ -20,8 +20,12 @@
 #include "Engine/Source/Services/Texture.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Source/ConsoleDevice/ConsoleDevice.h"
+#include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/RaceMask.h"
+#include "WoW/Source/DB/Rec/ChrRacesRec.h"
 #include "WoW/Source/Hardware.h"
+#include "WoW/Source/Object/ObjectClient/Unit_C.h"
+#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
 #include "WoW/Source/WowSysMessageOutput.h"
 
 // STATIC: 0x00AB6004
@@ -701,6 +705,126 @@ bool AlteredFormRacesCallback(CVar* var, const char* oldValue, const char* value
 
 uint32_t ClientGetAlteredFormRace(uint32_t race) {
     return race < sizeof(s_alteredFormRace) ? s_alteredFormRace[race] : 0;
+}
+
+// Custom: race camouflage (raceCamouflage), for playing as if it were 2010: players of WHE's custom races are shown as a
+// stock race of their faction. Client-side and for looks only: racials, languages and the server are not touched.
+// A race takes the stock race whose start area it shares (WHE's playercreateinfo). Dwarf/Gnome and Orc/Troll share
+// theirs, so those are split by size and to even the numbers out. Exceptions: Worgen and Gilneans are Humans, Alliance
+// Pandaren Night Elves, Ethereals and Kyrians Draenei. Race ids are WHE's modpaks/config.sql.
+struct RaceCamouflage {
+    uint8_t shown;
+    uint8_t race;
+};
+
+static constexpr RaceCamouflage s_raceCamouflage[] = {
+    // Human: Vrykul, Worgen, Gilnean, Kul Tiran, Thin Human, High Elf, Dracthyr, Gnoll, Sethrak, Mogu, Drakkin,
+    // Alliance Orc, Skyborne
+    { 1, 16 }, { 1, 22 }, { 1, 23 }, { 1, 32 }, { 1, 33 }, { 1, 38 }, { 1, 52 }, { 1, 53 }, { 1, 67 }, { 1, 80 }, { 1, 82 }, { 1, 83 }, { 1, 95 },
+    // Orc: Goblin, Fel Orc, Mag'har, Ogre, Dracthyr, Drakonid, Mo'arg, Earthen, Two-Headed Ogre
+    { 2, 9 }, { 2, 12 }, { 2, 36 }, { 2, 39 }, { 2, 70 }, { 2, 74 }, { 2, 77 }, { 2, 84 }, { 2, 92 },
+    // Dwarf: Tuskarr, Dark Iron, Titan, Stormforged, Earthen
+    { 3, 17 }, { 3, 34 }, { 3, 71 }, { 3, 76 }, { 3, 85 },
+    // Night Elf: neutral and Alliance Pandaren, Void Elf, Furbolg, Satyr, Sylvari, Sureki, Fungarian, Saberon, Haranir,
+    // Illidari, Jinyu, Elune's Chosen
+    { 4, 24 }, { 4, 25 }, { 4, 29 }, { 4, 42 }, { 4, 51 }, { 4, 57 }, { 4, 68 }, { 4, 72 }, { 4, 73 }, { 4, 86 }, { 4, 89 }, { 4, 90 }, { 4, 94 },
+    // Undead: Skeleton, Northrend Skeleton, Darkfallen, Venthyr, Banshee, Cultist, Dreadlord, Nerubian, Lich
+    { 5, 15 }, { 5, 20 }, { 5, 40 }, { 5, 61 }, { 5, 62 }, { 5, 65 }, { 5, 69 }, { 5, 78 }, { 5, 79 },
+    // Tauren: Taunka, Pandaren, Highmountain, Vulpera, Quillboar, Centaur, Mantid, Harpy
+    { 6, 19 }, { 6, 26 }, { 6, 28 }, { 6, 35 }, { 6, 48 }, { 6, 49 }, { 6, 58 }, { 6, 87 },
+    // Gnome: Mechagnome, Beholder, Sporeling, Grummle
+    { 7, 37 }, { 7, 54 }, { 7, 75 }, { 7, 93 },
+    // Troll: Forest, Ice and Zandalari Troll, Murloc, Slime Giant, Qiraji, Hozen, Faceless One, Haranir
+    { 8, 18 }, { 8, 21 }, { 8, 31 }, { 8, 41 }, { 8, 43 }, { 8, 44 }, { 8, 56 }, { 8, 63 }, { 8, 91 },
+    // Blood Elf: Naga, Nightborne, Fel Elf, Demon, Man'ari, Illidari, Skyborne
+    { 10, 13 }, { 10, 27 }, { 10, 47 }, { 10, 50 }, { 10, 66 }, { 10, 88 }, { 10, 96 },
+    // Draenei: Broken, Lightforged, Eredar, Arakkoa, Shivan, Ethereal, Kyrian, Lost One
+    { 11, 14 }, { 11, 30 }, { 11, 45 }, { 11, 46 }, { 11, 55 }, { 11, 59 }, { 11, 60 }, { 11, 81 },
+};
+
+static constexpr bool IsStockRace(uint32_t race) {
+    return race >= 1 && race <= 11 && race != 9;
+}
+
+static constexpr bool RaceCamouflageIsValid() {
+    bool seen[256] = {};
+
+    for (const RaceCamouflage& entry : s_raceCamouflage) {
+        if (!IsStockRace(entry.shown) || IsStockRace(entry.race) || seen[entry.race]) {
+            return false;
+        }
+
+        seen[entry.race] = true;
+    }
+
+    return true;
+}
+
+static_assert(RaceCamouflageIsValid(), "each custom race is camouflaged once, as a stock race");
+
+static bool s_raceCamouflageOn;
+
+static int32_t RaceCamouflageUpdateProc(WOWGUID guid, void* param) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPEMASK_PLAYER, __FILE__, __LINE__));
+
+    // Forced: races sharing a stock race's model need their skin and hair rebuilt too
+    if (unit && !IsStockRace(unit->m_unit->m_unitFieldBytes0[0])) {
+        unit->UpdateDisplayInfo(1);
+    }
+
+    return 1;
+}
+
+// Players in view change at once; corpses and mirror images already in view keep their look
+bool RaceCamouflageCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    bool on = value && strtol(value, nullptr, 10) != 0;
+
+    if (on != s_raceCamouflageOn) {
+        s_raceCamouflageOn = on;
+
+        if (ClntObjMgrGetCurrent()) {
+            ClntObjMgrEnumVisibleObjects(&RaceCamouflageUpdateProc, nullptr);
+        }
+    }
+
+    return true;
+}
+
+uint32_t ClientGetShownRace(uint32_t race) {
+    if (s_raceCamouflageOn) {
+        for (const RaceCamouflage& entry : s_raceCamouflage) {
+            if (entry.race == race) {
+                return entry.shown;
+            }
+        }
+    }
+
+    return race;
+}
+
+uint32_t ClientGetShownDisplay(uint32_t displayId) {
+    if (!s_raceCamouflageOn || !displayId) {
+        return displayId;
+    }
+
+    for (const RaceCamouflage& entry : s_raceCamouflage) {
+        ChrRacesRec* race = g_chrRacesDB.GetRecord(entry.race);
+        ChrRacesRec* shown = g_chrRacesDB.GetRecord(entry.shown);
+
+        if (!race || !shown) {
+            continue;
+        }
+
+        if (displayId == static_cast<uint32_t>(race->m_maleDisplayID)) {
+            return shown->m_maleDisplayID;
+        }
+
+        if (displayId == static_cast<uint32_t>(race->m_femaleDisplayID)) {
+            return shown->m_femaleDisplayID;
+        }
+    }
+
+    return displayId;
 }
 
 // Custom: retailRaces lists the races drawn with retail models and customization (Kalibros's retail race layer, builds

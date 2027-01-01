@@ -546,7 +546,9 @@ void CCharacterSelection::ShowCharacter() {
     if (!CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component) {
         newComponent = 1;
 
-        CreatureModelDataRec* playerRec = GetModelDataRec(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.m_raceID, CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.m_sexID);
+        // Custom: race camouflage
+        const uint32_t shownRace = ClientGetShownRace(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.m_raceID);
+        CreatureModelDataRec* playerRec = GetModelDataRec(shownRace, CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.m_sexID);
 
         if (!playerRec || !playerRec->m_modelName) {
             return;
@@ -555,7 +557,7 @@ void CCharacterSelection::ShowCharacter() {
         CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component = CCharacterComponent::AllocComponent();
 
         CHARACTER_INFO& info = CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo;
-        data.m_preferences.m_raceID = info.m_raceID;
+        data.m_preferences.m_raceID = shownRace;
         data.m_preferences.m_sexID = info.m_sexID;
         data.m_preferences.m_classId = info.m_classID;
         data.m_preferences.m_skinID = info.m_skinColorID;
@@ -565,9 +567,14 @@ void CCharacterSelection::ShowCharacter() {
         data.m_preferences.m_facialHairId = info.m_facialHairStyleID;
         // Custom: a retail race shows its retail model, in the form its saved look names
         char retailPath[260];
-        const bool retailModel = RetailRaceModelPath(info.m_raceID, info.m_sexID, retailPath, sizeof(retailPath), RetailRaceLookForm(info.m_guid.m_guid));
+        const bool retailModel = RetailRaceModelPath(shownRace, info.m_sexID, retailPath, sizeof(retailPath), RetailRaceLookForm(info.m_guid.m_guid));
         data.m_model = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(retailModel ? retailPath : playerRec->m_modelName, 0);
         data.m_flags |= 0x2;
+
+        // Custom: the shown race may lack the character's choices
+        if (shownRace != info.m_raceID) {
+            CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_1);
+        }
 
         CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component->Init(&data, nullptr);
         // Custom: the character's full retail customization, sent with the character list

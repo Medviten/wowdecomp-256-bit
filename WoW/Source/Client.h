@@ -114,6 +114,11 @@ bool RaceMaskBitsCallback(CVar* var, const char* oldValue, const char* value, vo
 // Custom: Cataclysm-style altered forms (alteredFormRaces); 0 when the race has none
 bool AlteredFormRacesCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 uint32_t ClientGetAlteredFormRace(uint32_t race);
+// Custom: race camouflage (raceCamouflage): the stock race players of a custom race are shown as, or the race itself
+bool RaceCamouflageCallback(CVar* var, const char* oldValue, const char* value, void* arg);
+uint32_t ClientGetShownRace(uint32_t race);
+// Custom: the display of ClientGetShownRace's race when displayId is a camouflaged race's own, else displayId
+uint32_t ClientGetShownDisplay(uint32_t displayId);
 // Custom: races whose shapeshift models follow skin (fur) color (shapeshiftSkinColorRaces)
 bool ShapeshiftSkinColorRacesCallback(CVar* var, const char* oldValue, const char* value, void* arg);
 bool ClientShapeshiftUsesSkinColor(uint32_t race);

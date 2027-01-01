@@ -8,6 +8,7 @@
 #include "WoW/Source/Game/GameTime.h"
 #include "WoW/Source/Ui/ScriptEvents.h"
 #include "Engine/Source/FrameXML/LoadXML.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/Object/ObjectClient/Player_C.h"
 #include "WoW/Source/Object/ObjectClient/Unit_C.h"
@@ -162,7 +163,8 @@ static int32_t Script_UnitRace(lua_State* L) {
 
     if (!SStrCmpI(token, "player", STORM_MAX_STR)) {
         rec = g_chrRacesDB.GetRecord(ClientServices::GetCharacterRace());
-        name = CGUnit_C::GetDisplayRaceNameFromRecord(rec, ClientServices::GetCharacterSex(), nullptr);
+        // Custom: race camouflage changes the name only; the file string stays the real race's, which add-ons go by
+        name = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(ClientGetShownRace(ClientServices::GetCharacterRace())), ClientServices::GetCharacterSex(), nullptr);
     } else {
         WOWGUID guid = WOWGUID();
         Script_GetGUIDFromToken(token, guid, false);

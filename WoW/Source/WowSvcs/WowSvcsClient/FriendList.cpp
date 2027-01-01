@@ -18,6 +18,7 @@
 #include "WoW/Source/Ui/ChatFrame.h"
 #include "Engine/Source/Base/ConvertUTF.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/AreaTableRec.h"
 #include "WoW/Source/DB/Rec/ChrClassesRec.h"
@@ -549,7 +550,7 @@ int32_t CompareWhoResults(const void* a, const void* b) {
 // VERIFY: 44b861fd auto
 // OFFSET: 0x006B5030
 static void PrintWho(const char* name, int32_t race, int32_t classId, const char* guild, int32_t level, int32_t zone, int32_t gender) {
-    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(race), gender, nullptr);
+    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(ClientGetShownRace(race)), gender, nullptr);
 
     if (!raceName) {
         raceName = FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE);

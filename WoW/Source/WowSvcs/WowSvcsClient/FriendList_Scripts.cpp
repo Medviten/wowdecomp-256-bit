@@ -6,6 +6,7 @@
 #include "Engine/Source/Base/CDataStore.h"
 #include "WoW/Source/Net/Types.h"
 #include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/AreaTableRec.h"
 #include "WoW/Source/DB/Rec/ChrClassesRec.h"
@@ -106,7 +107,7 @@ static int32_t Script_GetWhoInfo(lua_State* L) {
     lua_pushstring(L, result.m_name);
     lua_pushstring(L, result.m_guild);
     lua_pushnumber(L, result.m_level);
-    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(result.m_race), result.m_gender, nullptr);
+    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(ClientGetShownRace(result.m_race)), result.m_gender, nullptr);
 
     if (!raceName) {
         raceName = FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE);

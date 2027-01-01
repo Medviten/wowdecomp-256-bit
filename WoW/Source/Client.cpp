@@ -2102,6 +2102,8 @@ bool InitializeGlobal() {
     // Custom: defaults use retail race IDs (22 Worgen, 23 Gilnean)
     CVar* alteredForms = CVar::Register("alteredFormRaces", "Races with a second form drawn as another race, e.g. \"22=23\" (Worgen = Gilnean)", 0, "22=23", AlteredFormRacesCallback, CATEGORY_DEFAULT, false, nullptr, false);
     AlteredFormRacesCallback(alteredForms, nullptr, alteredForms->m_stringValue.m_str, nullptr);
+    CVar* camouflage = CVar::Register("raceCamouflage", "Show players of custom races as stock races (see s_raceCamouflage)", 0, "0", RaceCamouflageCallback, CATEGORY_DEFAULT, false, nullptr, false);
+    RaceCamouflageCallback(camouflage, nullptr, camouflage->m_stringValue.m_str, nullptr);
 
     // Custom: character creation druid form preview (see DruidForms_CharacterCreate.lua)
     CVar* skinColorRaces = CVar::Register("shapeshiftSkinColorRaces", "Races whose shapeshift models follow skin (fur) color, not hair color. Empty: from DBFilesClient\\ShapeshiftSkinColorRaces.csv", 0, "", ShapeshiftSkinColorRacesCallback, CATEGORY_DEFAULT, false, nullptr, false);

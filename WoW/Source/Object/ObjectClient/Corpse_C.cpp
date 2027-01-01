@@ -8,6 +8,7 @@
 #include "Engine/Source/Tempest/C44Matrix.h"
 #include "Engine/Source/Tempest/CAaBox.h"
 #include "WoW/Common/ComponentCore/CharacterComponent.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/ChrRacesRec.h"
 #include "WoW/Source/DB/Rec/CreatureDisplayInfoRec.h"
@@ -88,7 +89,7 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool a3
 
     CM2Model* model = this->m_worldModel;
     int32_t useComponent = 1;
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->m_corpse->m_corpseFieldDisplayId);
+    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(ClientGetShownDisplay(this->m_corpse->m_corpseFieldDisplayId)); // Custom: race camouflage
     CreatureModelDataRec* modelRec = nullptr;
 
     if (displayRec) {
@@ -104,7 +105,7 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool a3
             this->m_component = CCharacterComponent::AllocComponent();
 
             ComponentData data;
-            data.m_preferences.m_raceID = this->m_corpse->m_corpseFieldBytes1[1];
+            data.m_preferences.m_raceID = ClientGetShownRace(this->m_corpse->m_corpseFieldBytes1[1]); // Custom: race camouflage
             data.m_preferences.m_sexID = this->m_corpse->m_corpseFieldBytes1[2];
             data.m_preferences.m_skinID = this->m_corpse->m_corpseFieldBytes1[3];
             data.m_preferences.m_faceId = this->m_corpse->m_corpseFieldBytes2[0];
@@ -116,6 +117,11 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool a3
             uint32_t activePlayer = this->m_corpse->m_corpseFieldOwner == ClntObjMgrGetActivePlayer();
             model->m_refCount++;
             data.m_flags ^= (data.m_flags ^ (activePlayer << 1)) & 0x2;
+
+            // Custom: the shown race may lack the player's choices
+            if (data.m_preferences.m_raceID != this->m_corpse->m_corpseFieldBytes1[1]) {
+                CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_1);
+            }
 
             this->m_component->Init(&data, nullptr);
         } else {
@@ -241,7 +247,7 @@ uint32_t CGCorpse_C::GetFactionTemplate() const {
 // VERIFY: 1cfc7c8d auto
 // OFFSET: 0x00705AC0
 float CGCorpse_C::GetDisplayScale() const {
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->m_corpse->m_corpseFieldDisplayId);
+    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(ClientGetShownDisplay(this->m_corpse->m_corpseFieldDisplayId)); // Custom
 
     if (displayRec) {
         CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
@@ -407,7 +413,7 @@ int32_t CGCorpse_C::GetModelFileName(const char** name) const {
     static char s_modelName[260];
 
     if (this->m_corpse->m_corpseFieldFlags & 0x1) {
-        ChrRacesRec* race = g_chrRacesDB.GetRecord(this->m_corpse->m_corpseFieldBytes1[1]);
+        ChrRacesRec* race = g_chrRacesDB.GetRecord(ClientGetShownRace(this->m_corpse->m_corpseFieldBytes1[1])); // Custom
 
         if (!race) {
             return 0;
@@ -418,7 +424,7 @@ int32_t CGCorpse_C::GetModelFileName(const char** name) const {
         return 1;
     }
 
-    uint32_t displayId = this->m_corpse->m_corpseFieldDisplayId;
+    uint32_t displayId = ClientGetShownDisplay(this->m_corpse->m_corpseFieldDisplayId); // Custom
     CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(displayId);
 
     if (!display) {

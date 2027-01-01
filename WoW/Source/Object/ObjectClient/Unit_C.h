@@ -585,6 +585,9 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     // Custom: true when a player whose race has an altered form (alteredFormRaces) currently shows that race's own
     // character model, so it is drawn as a full character of the altered race with the player's choices
     bool IsInAlteredForm() const;
+    // Custom: the race a player is drawn as in place of its own: its camouflage (raceCamouflage), else its altered form's
+    // race (alteredFormRaces); 0 when it has neither
+    uint32_t GetAlteredRace() const;
     // Custom: Cataclysm's pair. The native display, or the altered race's character display while the altered form aura
     // (s_alteredFormAura) is up; and the display actually drawn, which uses that in place of the native display.
     int32_t GetCurrentClientNativeDisplayID() const;

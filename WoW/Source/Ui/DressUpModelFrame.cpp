@@ -212,6 +212,8 @@ CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
         }
 
         displayId = player->m_player->m_playerBytes3[0] ? raceRec->m_femaleDisplayID : raceRec->m_maleDisplayID;
+    } else if (unit->m_obj->m_type & TYPEMASK_PLAYER) {
+        displayId = ClientGetShownDisplay(displayId); // Custom: race camouflage
     }
 
     CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(displayId);
@@ -547,7 +549,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         this->m_component = CCharacterComponent::AllocComponent();
         model->m_refCount++;
         ComponentData data;
-        data.m_preferences.m_raceID = player->m_unit->m_unitFieldBytes0[0];
+        data.m_preferences.m_raceID = ClientGetShownRace(player->m_unit->m_unitFieldBytes0[0]); // Custom: race camouflage
         data.m_preferences.m_sexID = player->m_player->m_playerBytes3[0];
         data.m_preferences.m_classId = player->m_unit->m_unitFieldBytes0[1];
         data.m_preferences.m_skinID = player->m_player->m_playerBytes[0];
@@ -574,7 +576,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
 
         data.m_model = model;
         data.m_flags ^= (data.m_flags ^ (static_cast<uint32_t>(player->m_obj->m_guid == ClntObjMgrGetActivePlayer()) << 1)) & 0x2;
-        CCharacterComponent::ValidateComponentData(&data, alternateForm ? COMPONENT_CONTEXT_1 : COMPONENT_CONTEXT_2);
+        CCharacterComponent::ValidateComponentData(&data, data.m_preferences.m_raceID != player->m_unit->m_unitFieldBytes0[0] ? COMPONENT_CONTEXT_1 : COMPONENT_CONTEXT_2);
         this->m_component->Init(&data, nullptr);
         s_mainHandItemId = 0;
         s_offHandItemId = 0;

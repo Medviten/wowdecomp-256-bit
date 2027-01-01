@@ -14,6 +14,7 @@
 #include "Engine/Source/Tempest/CMath.h"
 #include "Engine/Source/Tempest/CRandom.h"
 #include "Engine/Source/Tempest/CRange.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/ChrRacesRec.h"
 #include "WoW/Source/DB/Rec/ResistancesRec.h"
@@ -1492,7 +1493,7 @@ int32_t SI2::GetChunkLocation(int32_t* mapId, int32_t* chunkX, int32_t* chunkY, 
 // VERIFY: a83589e1 manual
 // OFFSET: 0x004CDA20
 void SI2::DK_GetPlayerFilterName(CGUnit_C* unit, char* name, uint32_t size) {
-    uint8_t race = unit->m_unit->m_unitFieldBytes0[0];
+    uint32_t race = ClientGetShownRace(unit->m_unit->m_unitFieldBytes0[0]); // Custom: race camouflage
 
     // Custom: s_raceFileNames only covers race IDs 0-11; take any other race's name from ChrRaces instead of reading past the table
     const char* raceName = nullptr;

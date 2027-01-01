@@ -72,6 +72,9 @@ Key pieces:
   for Cata's `ChrRaces.m_alteredFormRaceID`; `ClientGetAlteredFormRace()` in `Client_CVar.cpp`. Two Forms /
   Running Wild handling lives mainly in `Unit_C.cpp`, `CharacterCreation*.cpp`, `BarberShop*.cpp`,
   `DressUpModelFrame.cpp`. CVar `shapeshiftSkinColorRaces` picks races whose shapeshift models follow skin color.
+- **Race camouflage** — CVar `raceCamouflage` (checkbox in WHE-common's WHEOptions add-on) draws and names players of
+  WHE's custom races as stock races. Table `s_raceCamouflage` in `Client_CVar.cpp`: a new race modpak needs a row
+  there. Appearance and names only: read `ClientGetShownRace()` for those, the real race for everything else.
 - **Auto-login** — `-login -password -realmlist -realmname` command-line switches (`CMD_LOGIN`..`CMD_REALM_NAME` in
   `Client.h`, handled by `CommandLineAutoLogin` in `CGlueMgr.cpp`). Without them it logs in with the login screen's
   saved account name and password (`SavedPassword.cpp`: DPAPI-encrypted in `WTF\SavedPassword.wtf`; checkbox in

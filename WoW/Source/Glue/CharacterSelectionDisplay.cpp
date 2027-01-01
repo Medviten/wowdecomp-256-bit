@@ -2,6 +2,7 @@
 #include "Engine/Source/Model2/M2Model.h"
 #include "WoW/Common/ComponentCore/CharacterComponent.h"
 #include "WoW/Common/ComponentCore/RetailRace.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/Glue/CGlueMgr.h"
 #include "WoW/Source/Glue/CharacterSelection.h"
 #include "WoW/Source/Glue/ComponentData.h"
@@ -51,7 +52,8 @@ void CharacterSelectionDisplay::ShowFormMirror(CharacterSelectionDisplay& displa
 
     char path[260];
 
-    if (!RetailRaceModelPath(info.m_raceID, info.m_sexID, path, sizeof(path), form)) {
+    // Custom: a camouflaged race (raceCamouflage) has no second form
+    if (!RetailRaceModelPath(ClientGetShownRace(info.m_raceID), info.m_sexID, path, sizeof(path), form)) {
         return;
     }
 
@@ -138,7 +140,7 @@ void CharacterSelectionDisplay::SetCharacterFacing(float rotation) {
         C3Vector position(0.0f, 0.0f, 0.0f);
         // Custom: retail races are previewed at their own scale, and the Two Forms mirror stands beside them
         display.m_component->m_data.m_model->SetWorldTransform(position, rotation,
-            RetailRacePreviewScale(display.m_characterInfo.m_raceID));
+            RetailRacePreviewScale(ClientGetShownRace(display.m_characterInfo.m_raceID)));
     }
 
     if (m_formMirror && m_formMirror->m_data.m_model) {

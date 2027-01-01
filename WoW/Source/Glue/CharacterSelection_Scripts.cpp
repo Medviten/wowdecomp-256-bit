@@ -10,6 +10,7 @@
 #include "Engine/Source/lua-5.1/src/lua.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Common/ComponentCore/CharacterComponent.h"
+#include "WoW/Source/Client.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/AreaTableRec.h"
 #include "WoW/Source/DB/Rec/ChrClassesRec.h"
@@ -107,7 +108,7 @@ static int32_t Script_GetCharacterInfo(lua_State* L) {
 
     lua_pushstring(L, display->m_characterInfo.m_name);
 
-    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(display->m_characterInfo.m_raceID), display->m_characterInfo.m_sexID, nullptr);
+    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(ClientGetShownRace(display->m_characterInfo.m_raceID)), display->m_characterInfo.m_sexID, nullptr);
     lua_pushstring(L, raceName ? raceName : "");
 
     const char* className = CGUnit_C::GetDisplayClassNameFromRecord(g_chrClassesDB.GetRecord(display->m_characterInfo.m_classID), display->m_characterInfo.m_sexID, nullptr);
@@ -279,7 +280,7 @@ static int32_t Script_GetSelectBackgroundModel(lua_State* L) {
 
                 // Custom: also return the race's file string, so the glue scripts can pick a death knight scene that
                 // frames tall races (the class scene is shared by every race)
-                ChrRacesRec* dkRaceRec = g_chrRacesDB.GetRecord(display->m_characterInfo.m_raceID);
+                ChrRacesRec* dkRaceRec = g_chrRacesDB.GetRecord(ClientGetShownRace(display->m_characterInfo.m_raceID));
                 lua_pushstring(L, dkRaceRec ? dkRaceRec->m_clientFileString : "");
                 return 2;
             }
@@ -289,14 +290,14 @@ static int32_t Script_GetSelectBackgroundModel(lua_State* L) {
         }
 
         // Custom: gnomes and trolls keep their own scene when it is installed (was always 7 -> 3, 8 -> 2)
-        uint32_t raceID = CCharacterSelection::GetBackgroundRace(display->m_characterInfo.m_raceID);
+        uint32_t raceID = CCharacterSelection::GetBackgroundRace(ClientGetShownRace(display->m_characterInfo.m_raceID));
 
         raceRec = g_chrRacesDB.GetRecord(raceID);
 
         // Custom: also return the race's file string and faction ("Alliance"/"Horde", as GetFactionForRace), so the
         // glue scripts can show races starting on Exile's Reach their faction's scene, as character creation does
         if (raceRec) {
-            ChrRacesRec* ownRaceRec = g_chrRacesDB.GetRecord(display->m_characterInfo.m_raceID);
+            ChrRacesRec* ownRaceRec = g_chrRacesDB.GetRecord(ClientGetShownRace(display->m_characterInfo.m_raceID));
             lua_pushstring(L, raceRec->m_clientFileString);
             lua_pushstring(L, ownRaceRec ? ownRaceRec->m_clientFileString : "");
             lua_pushstring(L, GetRaceFactionGroupName(ownRaceRec));

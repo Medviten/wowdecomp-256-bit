@@ -6634,7 +6634,7 @@ uint32_t CGUnit_C::GetDisplayRace() const {
         return this->m_displayInfoExtra->m_displayRaceID;
     }
 
-    return this->m_unit->m_unitFieldBytes0[0];
+    return ClientGetShownRace(this->m_unit->m_unitFieldBytes0[0]); // Custom: race camouflage
 }
 
 // VERIFY: f436709c auto
@@ -7324,6 +7324,14 @@ int32_t CGUnit_C::CanEquipItemsInThisForm() const {
     return unit->m_unitFieldNativedisplayid == unit->m_unitFieldDisplayid;
 }
 
+// Custom: see Unit_C.h
+uint32_t CGUnit_C::GetAlteredRace() const {
+    uint32_t race = this->m_unit->m_unitFieldBytes0[0];
+    uint32_t shown = ClientGetShownRace(race);
+
+    return shown != race ? shown : ClientGetAlteredFormRace(race);
+}
+
 // Custom: see Unit_C.h. Any display using the altered race's character model (the model of its ChrRaces male/female
 // display) marks the altered form, so a transform aura into e.g. a human NPC creature counts too; the client then
 // builds the player's own character of that race instead of the NPC's fixed look.
@@ -7332,7 +7340,7 @@ bool CGUnit_C::IsInAlteredForm() const {
         return false;
     }
 
-    uint32_t altered = ClientGetAlteredFormRace(this->m_unit->m_unitFieldBytes0[0]);
+    uint32_t altered = this->GetAlteredRace();
     ChrRacesRec* alteredRec = altered ? g_chrRacesDB.GetRecord(altered) : nullptr;
 
     if (!alteredRec) {
@@ -7366,11 +7374,17 @@ static const int32_t s_alteredFormAura = 302;
 int32_t CGUnit_C::GetCurrentClientNativeDisplayID() const {
     int32_t nativeId = this->m_unit->m_unitFieldNativedisplayid;
 
-    if (!(this->m_obj->m_type & TYPEMASK_PLAYER) || !this->HasAuraEffect(s_alteredFormAura)) {
+    if (!(this->m_obj->m_type & TYPEMASK_PLAYER)) {
         return nativeId;
     }
 
-    uint32_t altered = ClientGetAlteredFormRace(this->m_unit->m_unitFieldBytes0[0]);
+    uint32_t race = this->m_unit->m_unitFieldBytes0[0];
+
+    if (ClientGetShownRace(race) == race && !this->HasAuraEffect(s_alteredFormAura)) {
+        return nativeId;
+    }
+
+    uint32_t altered = this->GetAlteredRace();
     ChrRacesRec* alteredRec = altered ? g_chrRacesDB.GetRecord(altered) : nullptr;
 
     if (!alteredRec) {
@@ -7391,6 +7405,11 @@ int32_t CGUnit_C::GetLocalDisplayID() const {
 
     if (displayId == static_cast<int32_t>(this->m_unit->m_unitFieldNativedisplayid)) {
         displayId = this->GetCurrentClientNativeDisplayID();
+    }
+
+    // A mirror image wears its caster's display, so it is camouflaged (raceCamouflage) like its caster
+    if (!(this->m_obj->m_type & TYPEMASK_PLAYER) && (this->m_unit->m_unitFieldFlags2 & 0x10)) {
+        return ClientGetShownDisplay(displayId);
     }
 
     return displayId;
@@ -8513,7 +8532,7 @@ int32_t CGUnit_C::GetModelFileName(const char** name) const {
         if (effectiveDisplay == static_cast<int32_t>(this->m_unit->m_unitFieldNativedisplayid)) {
             static thread_local char retailPath[260];
 
-            if (RetailRaceModelPath(this->m_unit->m_unitFieldBytes0[0], this->m_unit->m_unitFieldBytes0[2], retailPath, sizeof(retailPath), RetailRaceLookForm(this->m_obj->m_guid.m_guid))) {
+            if (RetailRaceModelPath(ClientGetShownRace(this->m_unit->m_unitFieldBytes0[0]), this->m_unit->m_unitFieldBytes0[2], retailPath, sizeof(retailPath), RetailRaceLookForm(this->m_obj->m_guid.m_guid))) {
                 *name = retailPath;
                 return 1;
             }
@@ -14221,7 +14240,8 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
     // happens keeps the old model and its component from UpdateDisplayInfo, which would otherwise free them, to draw
     // until the new form is ready and, going back to the native form, to play the transition with (see
     // BeginAlteredFormTransition). Not while mounted or a passenger, where the model is carried by another
-    if (wasAltered != this->HasAuraEffect(s_alteredFormAura) && this->m_worldModel) {
+    // another. Nor when the drawn display stays the same, as it does for a camouflaged race (raceCamouflage)
+    if (wasAltered != this->HasAuraEffect(s_alteredFormAura) && this->m_worldModel && this->DisplayInfoNeedsUpdate()) {
         CM2Model* oldModel = nullptr;
         CCharacterComponent* oldComponent = nullptr;
         bool animate = false;
@@ -14500,7 +14520,7 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, int32_t hasDispl
 
         // Custom: the altered form is built as the altered race from the same choices (Cataclysm Worgen/Human)
         if (this->IsInAlteredForm()) {
-            data.m_preferences.m_raceID = ClientGetAlteredFormRace(this->m_unit->m_unitFieldBytes0[0]);
+            data.m_preferences.m_raceID = this->GetAlteredRace();
         }
     }
 
@@ -16076,7 +16096,7 @@ const char* CGUnit_C::GetDisplayRaceName(const CGUnit_C* unit, const NameCache* 
     ChrRacesRec* rec;
 
     if (unit) {
-        rec = g_chrRacesDB.GetRecord(unit->m_unit->m_unitFieldBytes0[0]);
+        rec = g_chrRacesDB.GetRecord(ClientGetShownRace(unit->m_unit->m_unitFieldBytes0[0])); // Custom: race camouflage
         sex = unit->m_unit->m_unitFieldBytes0[2];
     } else {
         if (!name) {
@@ -16087,7 +16107,7 @@ const char* CGUnit_C::GetDisplayRaceName(const CGUnit_C* unit, const NameCache* 
             return nullptr;
         }
 
-        rec = g_chrRacesDB.GetRecord(name->m_race);
+        rec = g_chrRacesDB.GetRecord(ClientGetShownRace(name->m_race)); // Custom: race camouflage
         sex = name->m_sex;
     }
 
@@ -24366,7 +24386,7 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
 
     uint8_t value;
     msg->Get(value);
-    data.m_preferences.m_raceID = value;
+    data.m_preferences.m_raceID = ClientGetShownRace(value); // Custom: race camouflage
 
     if (value) {
         msg->Get(value);
