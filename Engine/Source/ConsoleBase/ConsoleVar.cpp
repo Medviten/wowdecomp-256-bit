@@ -298,11 +298,14 @@ int32_t CVar::Delete(const char* fileName) {
 // VERIFY: 158a6024 auto
 // OFFSET: 0x00766640
 int32_t CVar::SaveCvar(const char* name, const char* value, void* arg) {
-    char line[260];
-    SStrPrintf(line, sizeof(line), "SET %s \"%s\"\n", name, value);
-
+    // Custom: written in parts; the stock 260-byte line cut a long value's closing quote and line break off, which
+    // joined the next setting to it
+    const char* parts[] = { "SET ", name, " \"", value, "\"\n" };
     uint32_t written = 0;
-    OsWriteFile(static_cast<HOSFILE>(arg), line, SStrLen(line), &written);
+
+    for (const char* part : parts) {
+        OsWriteFile(static_cast<HOSFILE>(arg), part, SStrLen(part), &written);
+    }
 
     return written != 0;
 }
